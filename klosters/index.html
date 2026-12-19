@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -44,22 +44,33 @@
 <section class="panel" id="p-mountain" role="tabpanel" aria-labelledby="t-mountain">
   <div class="band"><div class="wrap">
     <h2 id="liftsTitle">Lifts</h2>
+    <p class="tt"><a class="srcl" href="https://www.davosklostersmountains.ch/en/mountains/winter/live-info/current-operating-infos?active=facilities" target="_blank" rel="noopener">Official lift status ↗</a> <a class="srcl" href="https://www.davosklostersmountains.ch/en/mountains/winter/live-info/current-operating-infos?active=operationTimes" target="_blank" rel="noopener">Operating hours ↗</a> <a class="srcl" href="#skimaps">Live ski maps ↓</a></p>
     <div class="lifts" id="liftList"><p class="muted">Loading…</p></div>
     <div class="others" id="liftOthers"></div>
   </div></div>
   <div class="band alt" id="snow"><div class="wrap">
     <h2>Snow &amp; avalanches</h2>
     <div class="aval" id="aval"></div>
-    <h3 class="sub">Measured now</h3>
+    <h3 class="sub">Measured now <small><a class="srcl" href="https://www.davos.ch/en/discover/mountains-in-davos-klosters/winter-sports-report/lifts-and-piste-report" target="_blank" rel="noopener">Snow report ↗</a></small></h3>
     <div class="stns" id="stations"><p class="muted">Loading…</p></div>
     <details class="more" id="moreStations" hidden><summary>More stations</summary><div class="stns" id="stations2"></div></details>
   </div></div>
   <div class="band" id="forecast"><div class="wrap">
     <h2>Forecast: village and peaks</h2>
+    <p class="tt"><a class="srcl" href="https://www.meteoswiss.admin.ch/local-forecasts/klosters/7250.html" target="_blank" rel="noopener">MeteoSwiss Klosters ↗</a></p>
     <div class="stns" id="wx"><p class="muted">Loading forecast…</p></div>
     <p class="note">Model forecast, not measurements. Gusts of 50 km/h or more are red: that's when lifts start to close.</p>
   </div></div>
-  <div class="band alt" id="sledge"><div class="wrap">
+  <div class="band alt" id="skimaps"><div class="wrap">
+    <h2>Live ski maps</h2>
+    <p class="note">Open lifts and runs drawn live on the piste map, from the operator's own map system. Loaded only when you tap.</p>
+    <div class="maps2">
+      <div class="skimap"><h3>Parsenn · Gotschna · Madrisa</h3><button class="btn" type="button" data-skimap="https://www.siscontrol.ch/d001/sismap/davos-nord/2" data-title="Parsenn and Madrisa">Show live map</button> <a class="srcl" href="https://www.siscontrol.ch/d001/sismap/davos-nord/2" target="_blank" rel="noopener">Full screen ↗</a><div class="smframe"></div></div>
+      <div class="skimap"><h3>Jakobshorn · Rinerhorn · Pischa</h3><button class="btn" type="button" data-skimap="https://www.siscontrol.ch/d001/sismap/davos-sued/2" data-title="Jakobshorn and Rinerhorn">Show live map</button> <a class="srcl" href="https://www.siscontrol.ch/d001/sismap/davos-sued/2" target="_blank" rel="noopener">Full screen ↗</a><div class="smframe"></div></div>
+    </div>
+    <p class="tt"><a class="srcl" href="https://www.davosklostersmountains.ch/en/mountains/winter/live-info/current-operating-infos?active=maps" target="_blank" rel="noopener">Davos Klosters Mountains slope map page ↗</a></p>
+  </div></div>
+  <div class="band" id="sledge"><div class="wrap">
     <div class="grid2" id="extras"></div>
     <details class="src"><summary>Sources</summary><p id="srcMountain">Lifts, runs, sledging and snow stations: Davos Klosters lift &amp; piste report (live). Avalanche: SLF. Forecast: Open-Meteo. Last rides down: published timetable.</p></details>
   </div></div>
@@ -124,6 +135,6 @@
 
 <footer class="band foot"><div class="wrap">Static page; live data is fetched by your browser.</div></footer>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

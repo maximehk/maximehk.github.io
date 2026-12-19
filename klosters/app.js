@@ -32,6 +32,19 @@ function clean(t) {
   return {name: s, extra};
 }
 
+/* ---------- authoritative sources ---------- */
+const DKM = 'https://www.davosklostersmountains.ch/en/mountains/winter/live-info/current-operating-infos';
+const SRC = {
+  hours: DKM + '?active=operationTimes', lifts: DKM + '?active=facilities', slopes: DKM + '?active=slopes', map: DKM + '?active=maps',
+  mapNord: 'https://www.siscontrol.ch/d001/sismap/davos-nord/2', mapSued: 'https://www.siscontrol.ch/d001/sismap/davos-sued/2',
+  report: 'https://www.davos.ch/en/discover/mountains-in-davos-klosters/winter-sports-report/lifts-and-piste-report',
+  slf: 'https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/', meteo: 'https://www.meteoswiss.admin.ch/local-forecasts/klosters/7250.html',
+  cams: 'https://www.davosklostersmountains.ch/en/mountains/winter/live-info/webcams',
+};
+const srcLink = (url, label = 'Source') => `<a class="srcl" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
+const timetableUrl = (from, to, d) => { const p = new Intl.DateTimeFormat('de-CH', {timeZone: TZ, day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(d)).reduce((o, x) => (o[x.type] = x.value, o), {});
+  return `https://search.ch/fahrplan/?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${p.day}.${p.month}.${p.year}&time=${p.hour}:${p.minute}`; };
+
 /* ---------- freshness: each source records when it last succeeded ---------- */
 const fresh = {};
 const mark = k => { fresh[k] = Date.now(); $('#updated').textContent = stamp(); };
@@ -64,8 +77,8 @@ const MAIN = [
    m:t => t.includes('saaseralp'), down:'17:00', downNote:'from Saaseralp',
    valley:{groups:['Madrisa'], re:/klosters|saas|schlappin|valley/i}},
   {name:'Parsennbahn', grp:'Parsenn Davos', m:t => t.includes('höhenweg') && t.includes('davos'), s2:t => t.includes('höhenweg') && t.includes('weissfluhjoch'), down:'16:50', downNote:'from Weissfluhjoch'},
-  {name:'Jakobshorn', grp:'Jakobshorn', m:t => t.includes('ischalp') && t.includes('davos'), s2:t => t.includes('jschalp') && t.includes('jakobshorn'), down:'16:37', downNote:'from the summit'},
-  {name:'Rinerhorn', grp:'Rinerhorn', m:t => t.includes('jatzmeder'), down:'16:45', downNote:'from the top'},
+  {name:'Jakobshorn', grp:'Jakobshorn', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('ischalp') && t.includes('davos'), s2:t => t.includes('jschalp') && t.includes('jakobshorn'), down:'16:37', downNote:'from the summit'},
+  {name:'Rinerhorn', grp:'Rinerhorn', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('jatzmeder'), down:'16:45', downNote:'from the top'},
   {name:'Pischa', grp:'Pischa', m:t => t.includes('pischa'), down:'16:30', downNote:'from the top'},
 ];
 
@@ -91,12 +104,12 @@ function cardBody({L, s, li, sl, item, upper, first, lastUp, valley}) {
       <div>Last up<strong>${esc(lastUp || '–')}</strong></div>
       <div>Last down<strong>${esc(L.down)}<sup>*</sup></strong></div>
     </div>
-    <p class="tt">* ${esc(L.downNote)}, published timetable</p>
+    <p class="tt">* ${esc(L.downNote)}, published timetable · ${srcLink(SRC.hours, 'Official hours')}</p>
     ${upper ? `<p class="secs"><span>${dot(item.status)}Lower section ${stLabel(item.status)}</span><span>${dot(upper.status)}Upper section ${stLabel(upper.status)}${upper.operatingHours ? ' · ' + esc(upper.operatingHours) : ''}</span></p>` : ''}
     ${L.home ? `<div class="counts"><span><b>${open(li)}</b>/${li.length} lifts</span>${sl.length ? `<span><b>${open(sl)}</b>/${sl.length} runs open</span>` : ''}</div>` : ''}
-    ${valley.length ? `<p class="vh">Runs down to the valley · ${open(valley)} of ${valley.length} open</p><ul class="valley">${valley.map(v => { const c = clean(v.title); return `<li>${dot(v.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(v.status)}</small></li>`; }).join('')}</ul>` : ''}
+    ${valley.length ? `<p class="vh">Runs down to the valley · ${open(valley)} of ${valley.length} open ${srcLink(L.map || SRC.mapNord, 'Live ski map')}</p><ul class="valley">${valley.map(v => { const c = clean(v.title); return `<li>${dot(v.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(v.status)}</small></li>`; }).join('')}</ul>` : ''}
     ` : ''}
-    ${li.length ? `<details><summary>All lifts${sl.length ? ' and runs' : ''}</summary>
+    ${li.length ? `<details><summary>All lifts${sl.length ? ' and runs' : ''}</summary><p class="tt">${srcLink(SRC.lifts, 'Lifts')} ${srcLink(SRC.slopes, 'Slopes')} ${srcLink(L.map || SRC.mapNord, 'Live ski map')}</p>
       <ul class="all">${li.map(i => `<li>${dot(i.status)}<span>${esc(clean(i.title).name)}</span><small>${esc(i.operatingHours || stLabel(i.status))}</small></li>`).join('')}</ul>
       ${sl.length ? `<ul class="all">${sl.map(i => { const c = clean(i.title); return `<li>${dot(i.status)}<span>${esc(c.name)}</span><small>${esc([i.colorName, c.extra].filter(Boolean).join(' · '))}</small></li>`; }).join('')}</ul>` : ''}
     </details>` : ''}`;
@@ -159,7 +172,7 @@ function renderReport(rep) {
     return `<div class="av lv${+d.level || 0}"><div class="lvl">${esc(d.level)}${esc(d.sign || '')}</div>
       <div><strong>${esc(d.label || '')} · ${esc(names(regions).join(', '))}</strong>
       <small>${pr ? esc(`${pr.typeLabel}, ${pr.elevation?.label || ''}${pr.aspects?.length ? ', facing ' + pr.aspects.join(' ') : ''}`) : 'No particular problem listed'}<br>valid until ${esc(dayWord(b.validTo))} ${esc(hhmm(b.validTo))}</small></div></div>`;
-  }).join('') : '<p class="muted">No avalanche bulletin in the feed right now.</p>';
+  }).join('') + `<p class="tt">${srcLink(SRC.slf, 'SLF avalanche bulletin')}</p>` : '<p class="muted">No avalanche bulletin in the feed right now.</p>';
   if (groups.length) { const d = groups[0].b.danger; chip('aval', `Avalanche ${d.level}${d.sign || ''}`, 'lv' + d.level); }
 
   // snow stations
@@ -183,7 +196,7 @@ function renderReport(rep) {
   // sledging, cross-country
   const tob = grp(tab('tobogganing') || [], 'Klosters'), xc = grp(tab('crossCountry') || [], 'Klosters');
   $('#extras').innerHTML = `
-    <div class="card"><h3>Sledge runs, Klosters · ${open(tob)} of ${tob.length} open</h3><ul class="all">${tob.map(i => { const c = clean(i.title); return `<li>${dot(i.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(i.status)}</small></li>`; }).join('') || '<li>No data</li>'}</ul>
+    <div class="card"><h3>Sledge runs, Klosters · ${open(tob)} of ${tob.length} open</h3><p class="tt">${srcLink(SRC.report + '#tobogganing', 'Davos Klosters report')}</p><ul class="all">${tob.map(i => { const c = clean(i.title); return `<li>${dot(i.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(i.status)}</small></li>`; }).join('') || '<li>No data</li>'}</ul>
     <p class="muted xc">Cross-country, Klosters: ${open(xc)} of ${xc.length} trails open.</p></div>`;
   $('#srcMountain').textContent = `Lifts, runs, sledging and snow stations: Davos Klosters lift & piste report, checked ${hhmm(fresh.report || Date.now())}. Avalanche: SLF. Forecast: Open-Meteo. Last rides down: published timetable.`;
 }
@@ -245,7 +258,7 @@ function renderCams() {
   let html = '', row = [];
   const flush = () => { if (row.length) { html += `<div class="camrow">${row.join('')}</div>`; row = []; } };
   for (const c of CAMS) {
-    if (c.g) { flush(); html += `<h3 class="group">${esc(c.g)} <small>stills loaded ${t}</small></h3>`; }
+    if (c.g) { flush(); html += `<h3 class="group">${esc(c.g)} <small>stills loaded ${t} · ${srcLink(SRC.cams, 'Official webcams')}</small></h3>`; }
     else if (c.wide) { flush(); html += camFig(c, q); }
     else row.push(camFig(c, q));
   }
@@ -271,6 +284,15 @@ function renderHero() { // desktop only; phones skip the image entirely
   $('#heroTime').textContent = 'loaded ' + stamp();
 }
 heroWide.addEventListener('change', renderHero);
+
+/* ---------- live ski maps (SISmap, the same live map the operator embeds), loaded on tap ---------- */
+$('#skimaps').addEventListener('click', e => {
+  const b = e.target.closest('button[data-skimap]'); if (!b) return;
+  const box = b.closest('.skimap').querySelector('.smframe');
+  if (box.firstChild) { box.innerHTML = ''; b.textContent = 'Show live map'; return; }
+  box.innerHTML = `<iframe title="${esc(b.dataset.title)} live ski map" src="${esc(b.dataset.skimap)}" allow="fullscreen"></iframe>`;
+  b.textContent = 'Hide map';
+});
 
 /* =========================================================
    3. Forecast (Open-Meteo)
@@ -353,7 +375,7 @@ function connRow(c, long) {
     <div class="t">${esc(hhmm(dep))}${late > 0 ? `<span class="late">+${late}</span>` : ''}</div>
     <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || 'Train')}</b> ${inMin < 60 ? `<span class="in">in ${inMin} min</span>` : ''}<br><small>${c.from.platform ? 'pl. ' + esc(c.from.platform) + ' → ' : ''}arr. ${esc(hhmm(c.to.arrival))}${meta ? ' · ' + esc(meta) : ''}</small></div>
     <div class="d">${d != null ? fmtDur(d) : ''}</div></summary>
-    <ol class="legs">${legs(c)}</ol></details>`;
+    <ol class="legs">${legs(c)}</ol><p class="tt legsrc">${srcLink(timetableUrl(c.from.station.name, c.to.station.name, c.from.departure), 'Full timetable (search.ch)')}</p></details>`;
 }
 async function renderRoutes(box, list, want, long) {
   if (!box.children.length) box.innerHTML = list.map(([f, t]) => `<div class="route"><h3>${esc(ST[f][1])} → ${esc(ST[t][1])}</h3><div class="body muted">Loading…</div></div>`).join('');
@@ -459,18 +481,18 @@ $('#homeForget').addEventListener('click', () => setHome(null));
 renderHome();
 
 /* =========================================================
-   5. Shops: Coop and Spar. Regular + holiday hours as listed on Google Maps (Dec 2026);
+   5. Shops: Coop and Spar. Regular + holiday hours from the stores' own pages (Dec 2026);
    with GOOGLE_KEY set, live hours from Google Places (cached 6 h).
    ========================================================= */
 const WD = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const two = n => String(n).padStart(2, '0');
 const SHOPS = [
-  {id:'coop', name:'Coop', title:'Coop Klosters Platz', addr:'Bahnhofstrasse 10, by the station', place:'ChIJoeWq0JyohEcRud8altRZim0', cid:'7893220066506497977',
-   week:{Mon:['08:00','19:00'], Tue:['08:00','19:00'], Wed:['08:00','19:00'], Thu:['08:00','19:00'], Fri:['08:00','19:00'], Sat:['08:00','19:00'], Sun:['08:00','18:00']},
-   special:{'2026-12-24':['08:00','17:00'], '2026-12-25':null, '2026-12-26':['08:00','18:00'], '2026-12-31':['08:00','18:00'], '2027-01-01':['08:00','18:00']}},
-  {id:'spar', name:'Spar', title:'Spar Klosters', addr:'Doggilochstrasse 96, a few minutes from the station', place:'ChIJy0PbsSOnhEcRdk0PJhDP0Zs', cid:'11227983014276320630',
+  {id:'coop', name:'Coop', title:'Coop Klosters Platz', addr:'Bahnhofstrasse 10, by the station', url:'https://www.coop.ch/de/standorte/coop-supermarkt-klosters-platz/1128_POS', place:'ChIJoeWq0JyohEcRud8altRZim0', cid:'7893220066506497977',
+   week:{Mon:['08:00','19:00'], Tue:['08:00','19:00'], Wed:['08:00','19:00'], Thu:['08:00','19:00'], Fri:['08:00','19:00'], Sat:['08:00','19:00'], Sun:null},
+   special:{'2026-12-20':['08:00','18:00'], '2026-12-24':['08:00','17:00'], '2026-12-25':null, '2026-12-26':['08:00','18:00'], '2026-12-31':['08:00','18:00'], '2027-01-01':['08:00','18:00'], '2027-01-02':['08:00','19:00'], '2027-01-06':['08:00','19:00']}},
+  {id:'spar', name:'Spar', title:'Spar Klosters', addr:'Doggilochstrasse 96, a few minutes from the station', url:'https://www.spar.ch/standorte/detail/sm-klosters', place:'ChIJy0PbsSOnhEcRdk0PJhDP0Zs', cid:'11227983014276320630',
    week:{Mon:['06:30','18:30'], Tue:['06:30','18:30'], Wed:['06:30','18:30'], Thu:['06:30','18:30'], Fri:['06:30','18:30'], Sat:['06:30','17:00'], Sun:null},
-   special:{'2026-12-20':['06:30','17:00'], '2026-12-25':null, '2026-12-26':['06:30','17:00'], '2026-12-27':['06:30','17:00'], '2026-12-31':['06:30','18:00'], '2027-01-01':['06:30','17:00'], '2027-01-02':['06:30','17:00']}},
+   special:{'2026-12-20':['06:30','17:00'], '2026-12-24':['06:30','17:00'], '2026-12-25':null, '2026-12-26':['06:30','17:00'], '2026-12-27':['06:30','17:00'], '2026-12-31':['06:30','17:00'], '2027-01-01':['06:30','17:00'], '2027-01-02':['06:30','18:30'], '2027-01-03':['06:30','13:00']}},
 ];
 const dateOffset = n => zDate(Date.now() + n * 86400000);
 const wdOf = n => new Date(Date.now() + n * 86400000).toLocaleDateString('en-GB', {weekday:'short', timeZone: TZ});
@@ -489,7 +511,7 @@ function shopCard(sh, st, rows, note) {
     <p class="open ${st.open ? 'yes' : 'no'}">${st.open ? `Open now · closes ${esc(st.close)}${st.left <= 60 ? ` (in ${st.left} min)` : ''}` : `Closed${st.next ? ' · ' + esc(st.next) : ''}`}</p>
     <p class="addr">${esc(sh.addr)}</p>
     <ul class="hours">${rows}</ul>
-    <p class="note">${esc(note)} <a href="https://maps.google.com/maps?cid=${sh.cid}">Google Maps</a></p></div>`;
+    <p class="note">${esc(note)} ${srcLink(sh.url, 'Official hours')} ${srcLink('https://maps.google.com/maps?cid=' + sh.cid, 'Google Maps')}</p></div>`;
 }
 function staticRows(sh) { // the next 7 days, with holiday exceptions applied
   return Array.from({length: 7}, (_, n) => {
@@ -515,7 +537,7 @@ async function googleShop(sh) {
 async function renderShops() {
   const out = await Promise.all(SHOPS.map(async sh => {
     if (GOOGLE_KEY) { try { return {sh, ...(await googleShop(sh))}; } catch (e) {} }
-    return {sh, st: shopState(sh), rows: staticRows(sh), note: '* holiday hours. Hours as listed on Google Maps.'};
+    return {sh, st: shopState(sh), rows: staticRows(sh), note: '* holiday hours. From the store\'s own website, Dec 2026.'};
   }));
   $('#shops').innerHTML = out.map(o => shopCard(o.sh, o.st, o.rows, o.note)).join('');
   const open = out.filter(o => o.st.open);
@@ -527,7 +549,7 @@ const renderCoop = renderShops;
    6. Tabs, hash links, lazy loading, scheduler
    ========================================================= */
 const TABS = ['mountain', 'webcams', 'travel', 'village'];
-const OLD = {lifts:['mountain','liftsTitle'], cams:['webcams'], snow:['mountain','snow'], weather:['mountain','forecast'], forecast:['mountain','forecast'], trains:['travel'],  coop:['village']};
+const OLD = {skimaps:['mountain','skimaps'], lifts:['mountain','liftsTitle'], cams:['webcams'], snow:['mountain','snow'], weather:['mountain','forecast'], forecast:['mountain','forecast'], trains:['travel'],  coop:['village']};
 let current = 'mountain';
 const opened = {};
 function setTab(name, section, fromHash) {
