@@ -105,7 +105,7 @@ async function fetchLenz() {
     const dn = times.map(s => /Letzte Talfahrt:?\s*(\d{1,2}:\d{2})/.exec(s)).find(Boolean);
     const notes = times.filter(s => !/Betriebszeiten|Letzte Talfahrt/.test(s));
     return {title: (e.querySelector('.facilities__name') || {}).textContent?.trim() || '', status: st === 'open' ? 'OPEN' : 'CLOSED',
-      prep: st === 'vorbereitung', operatingHours: hrs ? `${hrs[1]}-${hrs[2]}` : '', down: dn ? dn[1] : '', note: notes.join(' ')};
+      prep: st === 'vorbereitung', operatingHours: hrs ? `${hrs[1]}-${hrs[2]}` : '', down: dn ? dn[1] : '', note: notes.map(n => NOTE[n] || n).join(' ')};
   }).filter(x => x.title);
   const slopes = [...d.querySelectorAll('#slopes-2 .arrange')].filter(own).map(e => ({
     title: (e.querySelector('.slopes span') || {}).textContent?.trim().replace(/\s+/g, ' ') || '', status: stOf(e) === 'open' ? 'OPEN' : 'CLOSED',
