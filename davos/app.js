@@ -792,7 +792,7 @@ async function evDetail(e) {
   const doc = new DOMParser().parseFromString(it.description || '', 'text/html');
   const paras = [...doc.querySelectorAll('p, li')].map(p => p.textContent.trim()).filter(Boolean);
   const c = it.eventContact || {};
-  return detCache[e.api] = {paras: paras.length ? paras : [doc.body.textContent.trim()].filter(Boolean), place: [c.locationText || c.title, c.street, c.fullAddress].filter(Boolean).join(', '),
+  return detCache[e.api] = {paras: paras.length ? paras : [doc.body.textContent.trim()].filter(Boolean), place: [c.locationText || c.title, c.street, c.fullAddress].filter(Boolean).reduce((o, x) => o.some(y => y.includes(x) || x.includes(y)) ? o : o.concat(x), []).join(', '),
     phone: c.phone || c.mobile || '', email: c.email || '', web: c.website || '', urls: (it.eventUrls || []).map(u => ({href: u.url || u.link || u.href, label: u.title || u.label})).filter(u => u.href),
     files: (it.files || []).map(f => ({href: f.publicUrl, label: f.properties?.title || 'PDF'})).filter(f => f.href)};
 }
