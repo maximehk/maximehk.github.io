@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tiefencastel today</title>
+<meta name="claude:search" content="A live dashboard for a winter stay in Tiefencastel in English, German and French, with a short summary on top and five tabs: mountain (which lifts and runs are open in Lenzerheide, Savognin, Bivio and Arosa, avalanche danger, live ski map), weather measured by MeteoSwiss with charts and pictograms, webcams with 360° panoramas, travel (next PostAuto buses to Lenzerheide and Savognin, trains to Chur, and trips to a home station you set yourself), and village shop hours. Bright snowy layout with red accents, like a ski resort info screen.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap hero">
+    <div class="hero-text">
+      <div class="line1">
+        <h1>Tiefencastel <span id="today"></span></h1>
+        <div class="tools">
+          <div class="langs" role="group" aria-label="Language" data-i18n-attr="aria-label">
+            <button type="button" data-lang="en" lang="en" aria-pressed="false">EN</button><button type="button" data-lang="de" lang="de" aria-pressed="false">DE</button><button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+          </div>
+          <button class="upd" id="refresh" type="button" title="Refresh everything now" data-i18n-attr="title"><span data-i18n>updated</span> <span id="updated">…</span></button>
+        </div>
+      </div>
+      <p class="lede" id="summary">Loading the live lift report…</p>
+      <div class="chips" id="chips"></div>
+    </div>
+    <figure class="hero-cam">
+      <img id="heroImg" alt="Live view from Piz Martegnas above Savognin" data-i18n-attr="alt">
+      <figcaption><span data-i18n>Piz Martegnas, live</span> · <span id="heroTime"></span></figcaption>
+    </figure>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Sections" data-i18n-attr="aria-label">
+  <div class="wrap tabrow">
+    <button role="tab" id="t-mountain" aria-controls="p-mountain" data-tab="mountain" type="button" data-i18n>Mountain</button>
+    <button role="tab" id="t-weather" aria-controls="p-weather" data-tab="weather" type="button" data-i18n>Weather</button>
+    <button role="tab" id="t-webcams" aria-controls="p-webcams" data-tab="webcams" type="button" data-i18n>Webcams</button>
+    <button role="tab" id="t-travel" aria-controls="p-travel" data-tab="travel" type="button" data-i18n>Travel</button>
+    <button role="tab" id="t-village" aria-controls="p-village" data-tab="village" type="button" data-i18n>Village</button>
+  </div>
+</nav>
+
+<main>
+<!-- MOUNTAIN -->
+<section class="panel" id="p-mountain" role="tabpanel" aria-labelledby="t-mountain">
+  <div class="band"><div class="wrap">
+    <h2 id="liftsTitle">Lifts</h2>
+    <p class="tt"><a class="srcl" data-src="lenz" target="_blank" rel="noopener"><span data-i18n>Lenzerheide lift status</span> ↗</a> <a class="srcl" data-src="savReport" target="_blank" rel="noopener"><span data-i18n>Savognin lift status</span> ↗</a> <a class="srcl" href="#skimaps"><span data-i18n>Ski maps</span> ↓</a></p>
+    <div class="lifts" id="liftList"><p class="muted" data-i18n>Loading…</p></div>
+    <div class="others" id="liftOthers"></div>
+    <p class="note"><span data-i18n>Further afield:</span> <span data-i18n>Bergün Darlux (no live feed)</span> · <a href="../klosters/" data-i18n>Davos Klosters (our Klosters page)</a></p>
+  </div></div>
+  <div class="band alt" id="snow"><div class="wrap">
+    <h2 data-i18n>Avalanche danger</h2>
+    <div class="aval" id="aval"><p class="muted" data-i18n>Loading…</p></div>
+  </div></div>
+  <div class="band" id="skimaps"><div class="wrap">
+    <h2 data-i18n>Ski maps</h2>
+    <p class="note" data-i18n>Savognin's map shows open lifts and runs live, from the operator's own map system. Loaded only when you tap.</p>
+    <div class="maps2">
+      <div class="skimap"><h3>Savognin · Bivio</h3><button class="btn" type="button" data-skimap="https://winter.intermaps.com/savognin_bivio_albula?lang=de" data-title="Savognin Bivio" data-i18n>Show live map</button> <a class="srcl" href="https://winter.intermaps.com/savognin_bivio_albula?lang=de" target="_blank" rel="noopener"><span data-i18n>Full screen</span> ↗</a><div class="smframe"></div></div>
+      <div class="skimap"><h3>Arosa Lenzerheide</h3><p class="note" data-i18n>The operator's piste map, with the open lifts listed above.</p><a class="btn" data-src="lenzMap" target="_blank" rel="noopener"><span data-i18n>Open piste map</span> ↗</a></div>
+    </div>
+  </div></div>
+  <div class="band alt" id="sledge"><div class="wrap">
+    <div class="grid2" id="extras"></div>
+    <details class="src"><summary data-i18n>Sources</summary><p id="srcMountain"></p></details>
+  </div></div>
+</section>
+
+<!-- WEATHER -->
+<section class="panel" id="p-weather" role="tabpanel" aria-labelledby="t-weather" hidden>
+  <div class="band" id="meteo"><div class="wrap">
+    <h2 data-i18n>Weather: Piz Martegnas, Lenzerheide and Tiefencastel</h2>
+    <p class="tt"><a class="srcl" data-src="pma" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss Piz Martegnas</span> ↗</a> <a class="srcl" data-src="vab" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss Valbella</span> ↗</a> <a class="srcl" data-src="meteo" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss Tiefencastel</span> ↗</a></p>
+    <div class="mgrid" id="meteoBox"><p class="muted" data-i18n>Loading…</p></div>
+    <p class="note" data-i18n>Piz Martegnas (above Savognin) and Valbella (Lenzerheide) are measured by MeteoSwiss every 10 minutes. Tiefencastel has no MeteoSwiss station, so it shows the MeteoSwiss ICON-CH1 model. Solid line: measured, dashed: model forecast.</p>
+  </div></div>
+  <div class="band alt" id="forecast"><div class="wrap">
+    <h2 data-i18n>Forecast: village and peaks</h2>
+    <p class="tt"><a class="srcl" data-src="meteo" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss Tiefencastel</span> ↗</a></p>
+    <div class="stns" id="wx"><p class="muted" data-i18n>Loading…</p></div>
+    <p class="note" data-i18n>Model forecast, not measurements. Gusts of 50 km/h or more are red: that's when lifts start to close.</p>
+  </div></div>
+</section>
+
+<!-- WEBCAMS -->
+<section class="panel" id="p-webcams" role="tabpanel" aria-labelledby="t-webcams" hidden>
+  <div class="band"><div class="wrap">
+    <div class="cams" id="camList"></div>
+    <details class="src"><summary data-i18n>Sources</summary><p data-i18n>Stills from Arosa Lenzerheide (Roundshot), Val Surses (feratel), Berghuus Radons and Alp Pradaschier, refreshed every 5 minutes while this tab is open. “Play 360°” and “Play live” load the operator's own viewer.</p></details>
+  </div></div>
+</section>
+
+<!-- TRAVEL -->
+<section class="panel" id="p-travel" role="tabpanel" aria-labelledby="t-travel" hidden>
+  <div class="band"><div class="wrap">
+    <div class="seg" role="group" aria-label="Which trips" data-i18n-attr="aria-label">
+      <button type="button" id="seg-local" data-seg="local" aria-pressed="true" data-i18n>Local</button>
+      <button type="button" id="seg-home" data-seg="home" aria-pressed="false">Home</button>
+    </div>
+    <div id="s-local">
+      <div class="routes" id="localTrains"></div>
+      <p class="note" data-i18n>PostAuto buses leave from the stop in front of Tiefencastel station. Tap a connection for stops, platforms and changes.</p>
+    </div>
+    <div id="s-home" hidden>
+      <form class="homeset" id="homeForm" autocomplete="off">
+        <label for="homeQ" data-i18n>Your home station</label>
+        <p class="note" data-i18n>Saved only in this browser, never on the site.</p>
+        <input id="homeQ" type="search" placeholder="Start typing a station name" data-i18n-attr="placeholder" enterkeyhint="search">
+        <ul class="hits" id="homeHits"></ul>
+      </form>
+      <div id="homeTrips" hidden>
+        <p class="homeline"><span data-i18n>Home:</span> <b id="homeName"></b> <button class="linkbtn" type="button" id="homeChange" data-i18n>Change</button> <button class="linkbtn" type="button" id="homeForget" data-i18n>Forget</button></p>
+        <div class="routes two" id="longTrains"></div>
+        <p class="note" data-i18n>Tap a train to see each leg, platforms and changes.</p>
+        <h3 class="car-h" data-i18n>By car</h3>
+        <div id="driveLines"></div>
+        <div class="btns" id="carBtns"></div>
+        <div class="maps" id="mapBox"></div>
+      </div>
+    </div>
+    <details class="src"><summary data-i18n>Sources</summary><p data-i18n>Trains and buses live from the Swiss public transport API (transport.opendata.ch), delays included, refreshed every minute while this tab is open. Car: Google Maps, loaded only when you tap.</p></details>
+  </div></div>
+</section>
+
+<!-- VILLAGE -->
+<section class="panel" id="p-village" role="tabpanel" aria-labelledby="t-village" hidden>
+  <div class="band"><div class="wrap grid2">
+    <div class="shops" id="shops"></div>
+    <div class="card">
+      <h3 data-i18n>Handy</h3>
+      <ul class="links">
+        <li><a data-src="lenz" data-i18n>Arosa Lenzerheide winter sports report</a></li>
+        <li><a data-src="savReport" data-i18n>Savognin Bivio snow and lift report</a></li>
+        <li><a data-src="slf" data-i18n>Avalanche bulletin (SLF)</a></li>
+        <li><a href="https://www.rhb.ch" data-i18n>Rhaetian Railway (RhB), Albula line</a></li>
+        <li><a href="https://www.postauto.ch" data-i18n>PostAuto buses</a></li>
+        <li><a href="https://www.sbb.ch" data-i18n>SBB timetable</a></li>
+      </ul>
+    </div>
+  </div></div>
+</section>
+</main>
+
+<footer class="band foot"><div class="wrap" data-i18n>Static page; live data is fetched by your browser.</div></footer>
+
+<script src="i18n.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
