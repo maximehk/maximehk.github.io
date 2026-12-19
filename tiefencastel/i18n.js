@@ -214,3 +214,5 @@ Object.assign(window.I18N.fr, {
   'Sundays: open in high season, hours not published': 'Dimanche : ouvert en haute saison, horaires non publiés', 'No distinct avalanche problem': 'Pas de problème avalancheux marqué',
   'runs open, all of Arosa Lenzerheide': 'pistes ouvertes, tout Arosa Lenzerheide',
 });
+Object.assign(window.I18N.de, {'Lenzerheide east · Rothorn': 'Lenzerheide Ost · Rothorn', 'Lenzerheide west · Stätzerhorn, Scalottas, Churwalden': 'Lenzerheide West · Stätzerhorn, Scalottas, Churwalden', 'Lenzerheide west': 'Lenzerheide West', 'All runs': 'Alle Pisten'});
+Object.assign(window.I18N.fr, {'Lenzerheide east · Rothorn': 'Lenzerheide est · Rothorn', 'Lenzerheide west · Stätzerhorn, Scalottas, Churwalden': 'Lenzerheide ouest · Stätzerhorn, Scalottas, Churwalden', 'Lenzerheide west': 'Lenzerheide ouest', 'All runs': 'Toutes les pistes'});

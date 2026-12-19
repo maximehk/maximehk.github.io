@@ -315,3 +315,4 @@ h3 small .srcl{margin-left:8px}
 /* Tiefencastel: thin 360° panorama strips keep their own shape */
 .cam.pano img{aspect-ratio:auto;object-fit:contain;height:auto;max-height:240px;background:transparent}
 .route h3 small{font-weight:500;color:var(--muted);font-size:13px}
+.lift ul.lifts{margin-top:8px}

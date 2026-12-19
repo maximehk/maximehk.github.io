@@ -90,7 +90,9 @@ $('#chips').addEventListener('click', e => { const b = e.target.closest('[data-g
    1. Lifts: Arosa Lenzerheide (operator's own report page) + Savognin/Bivio (Intermaps live data)
       Avalanches: SLF bulletin API
    ========================================================= */
-const ARO = new Set(['weisshorn 1. sektion', 'weisshorn 2. sektion', 'hörnli-express', 'hörnli', 'plattenhorn', 'carmenna', 'kulm', 'tschuggen ost', 'tschuggen west', 'brüggerhorn', 'tomeli', 'ried', 'prätschli', 'weisshorn speed']);
+const ARO = new Set(['weisshorn 1. sektion', 'weisshorn 2. sektion', 'hörnli-express', 'hörnli', 'plattenhorn', 'carmenna', 'kulm', 'tschuggen ost', 'tschuggen west', 'brüggerhorn', 'tomeli', 'ried', 'prätschli']);
+// Lenzerheide's two sides, split by where each lift sits (OpenStreetMap): west of the valley = Stätzerhorn/Piz Scalottas/Churwalden, east = Rothorn
+const WEST = new Set(['crestas', 'tgantieni', 'scalottas', 'fadail 1', 'fadail 2', 'pedra grossa', 'lavoz', 'cumascheals', 'valbella', 'proschieri', 'stätzerhorn', 'stätzertäli', 'gertrud', 'windegga', 'panoramabahn heidbüel', 'pradafenz', 'pradaschier']);
 const BIVIO = new Set(['camon', 'tua', 'al cant', 'zauberteppich']);
 const NOTE = {'Nur für Fussgänger geöffnet.': 'Pedestrians only'};
 const noteTxt = n => t(NOTE[n] || n);
@@ -141,15 +143,21 @@ async function fetchSlf() {
 }
 
 const MAIN = [
-  {name:'Lenzerheide · Rothorn', short:'Rothorn', area:'lenz', home:true, m:n => n === 'rothorn 1. sektion', s2:n => n === 'rothorn 2. sektion', scope:n => !ARO.has(n)},
-  {name:'Savognin', short:'Savognin', area:'sav', home:true, m:n => n.includes('savognin - tigignas'), s2:n => n.includes('tigignas - somtgant'), scope:n => !BIVIO.has(n)},
-  {name:'Scharmoin', area:'lenz', m:n => n === 'scharmoin'},
-  {name:'Heimberg · Churwalden', area:'lenz', m:n => n === 'heimberg'},
-  {name:'Pradaschier', area:'lenz', m:n => n === 'pradaschier'},
+  {name:'Lenzerheide east · Rothorn', short:'Rothorn', area:'lenz', home:true, slopes:true, m:n => n === 'rothorn 1. sektion', s2:n => n === 'rothorn 2. sektion', scope:n => !ARO.has(n) && !WEST.has(n) && n !== 'lantsch lenz'},
+  {name:'Lenzerheide west · Stätzerhorn, Scalottas, Churwalden', short:'Lenzerheide west', area:'lenz', home:true, agg:true, scope:n => WEST.has(n)},
+  {name:'Savognin', short:'Savognin', area:'sav', home:true, slopes:true, m:n => n.includes('savognin - tigignas'), s2:n => n.includes('tigignas - somtgant'), scope:n => !BIVIO.has(n)},
+  {name:'Bivio', short:'Bivio', area:'sav', home:true, agg:true, scope:n => BIVIO.has(n)},
   {name:'Lantsch/Lenz ski lift', area:'lenz', m:n => n === 'lantsch lenz'},
-  {name:'Bivio', area:'sav', m:n => n === 'camon', scope:n => BIVIO.has(n)},
   {name:'Arosa · Weisshorn', area:'lenz', m:n => n === 'weisshorn 1. sektion', s2:n => n === 'weisshorn 2. sektion', scope:n => ARO.has(n)},
 ];
+const fm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+function aggItem(li) { // one status for a whole side: open if any lift is, earliest first ride to latest last ride
+  const op = li.filter(i => i.status === 'OPEN');
+  if (!op.length) return {title:'', status:'CLOSED', prep: li.some(i => i.prep), note: ''};
+  const hs = op.map(i => String(i.operatingHours || '').split('-').map(toMin)).filter(x => x[0] != null && x[1] != null);
+  const downs = op.map(i => toMin(i.down)).filter(x => x != null);
+  return {title:'', status:'OPEN', operatingHours: hs.length ? `${fm(Math.min(...hs.map(x => x[0])))}-${fm(Math.max(...hs.map(x => x[1])))}` : '', down: downs.length ? fm(Math.max(...downs)) : ''};
+}
 const AREA = {lenz:{hours:() => SRC.lenzHours, status:() => SRC.lenz, map:() => SRC.lenzMap, label:'Arosa Lenzerheide report'},
               sav:{hours:() => SRC.savHours, status:() => SRC.savReport, map:() => SRC.savMap, label:'Savognin Bivio report'}};
 
@@ -181,11 +189,12 @@ function cardBody({L, s, li, sl, item, upper, first, lastUp, extra}) {
     </div>` : ''}
     <p class="tt">${A.hours() !== A.status() ? srcLink(A.hours(), t('Official hours')) + ' ' : ''}${srcLink(A.status(), t(A.label))}</p>
     ${upper ? `<p class="secs"><span>${dot(item.status)}${esc(t('Lower section {s}', {s:stLabel(item.status)}))}</span><span>${dot(upper.status)}${esc(t('Upper section {s}', {s:stLabel(upper.status)}))}${upper.operatingHours ? ' · ' + esc(upper.operatingHours) : ''}${upper.note ? ' · ' + esc(noteTxt(upper.note)) : ''}</span></p>` : ''}
-    ${li.length > 1 ? `<div class="counts"><span><b>${open(li)}</b>/${li.length} ${esc(t('lifts'))}</span>${sl.length ? `<span><b>${open(sl)}</b>/${sl.length} ${esc(t(L.area === 'lenz' ? 'runs open, all of Arosa Lenzerheide' : 'runs open'))}</span>` : ''}</div>` : ''}
+    ${li.length > 1 ? `<div class="counts"><span><b>${open(li)}</b>/${li.length} ${esc(t('lifts'))}</span>${sl.length ? `<span><b>${open(sl)}</b>/${sl.length} ${esc(t(L.area === 'lenz' ? 'runs open, all of Arosa Lenzerheide' : 'runs open'))}</span>` : ''}</div>
+      <ul class="all lifts">${rows(li)}</ul>
+      <p class="tt">${srcLink(A.status(), t('Lifts'))} ${srcLink(A.map(), t(L.area === 'sav' ? 'Live ski map' : 'Piste map'))}</p>` : ''}
     ${extra || ''}
-    ${li.length > 1 ? `<details><summary>${esc(sl.length ? t('All lifts and runs') : t('All lifts'))}</summary><p class="tt">${srcLink(A.status(), t('Lifts'))} ${srcLink(A.map(), t(L.area === 'sav' ? 'Live ski map' : 'Piste map'))}</p>
-      <ul class="all">${rows(li)}</ul>
-      ${sl.length ? `<ul class="all">${sl.map(i => `<li>${dot(i.status)}<span>${esc(i.title)}</span><small>${esc([i.colorName ? t(i.colorName) : '', i.km ? (i.km / 1000).toFixed(1) + ' km' : ''].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul>` : ''}
+    ${sl.length ? `<details><summary>${esc(t('All runs'))}</summary>
+      <ul class="all">${sl.map(i => `<li>${dot(i.status)}<span>${esc(i.title)}</span><small>${esc([i.colorName ? t(i.colorName) : '', i.km ? (i.km / 1000).toFixed(1) + ' km' : ''].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul>
     </details>` : ''}`;
 }
 
@@ -203,19 +212,19 @@ function renderReportInner(rep) {
   const cards = MAIN.map(L => {
     const area = rep[L.area];
     if (!area) return {L, s:{cls:'off', pill:t('No data'), msg:t('This report did not load.'), open:false}, li:[], sl:[]};
-    const item = area.lifts.find(i => L.m(norm(i.title)));
+    const li = L.scope ? area.lifts.filter(i => L.scope(norm(i.title))) : [];
+    const item = L.agg ? aggItem(li) : area.lifts.find(i => L.m(norm(i.title)));
     const upper = L.s2 ? area.lifts.find(i => L.s2(norm(i.title)) && i !== item) : null;
     const s = liftNow(item, upper, now);
     const [first, lastUp] = String(item?.operatingHours || '').split('-').map(x => x.trim());
-    const li = L.scope ? area.lifts.filter(i => L.scope(norm(i.title))) : [];
-    const sl = L.home ? (area.slopes || []) : [];
+    const sl = L.slopes ? (area.slopes || []) : [];
     return {L, s, li, sl, item, upper, first, lastUp};
   });
   let openRows = []; try { openRows = JSON.parse(localStorage.getItem(P + 'openLifts') || '[]'); } catch (e) {}
 
   $('#liftList').innerHTML = cards.filter(c => c.L.home).map(c => `
     <article class="lift home${c.s.open ? '' : ' closed'}">
-      <div class="hd"><h3>${esc(c.L.name)}</h3><span class="pill ${c.s.cls}">${esc(c.s.pill)}</span></div>
+      <div class="hd"><h3>${esc(t(c.L.name))}</h3><span class="pill ${c.s.cls}">${esc(c.s.pill)}</span></div>
       ${cardBody(c)}
     </article>`).join('');
   $('#liftOthers').innerHTML = cards.filter(c => !c.L.home).map(c => `
@@ -227,7 +236,7 @@ function renderReportInner(rep) {
   const openM = cards.filter(c => c.s.open);
   $('#liftsTitle').textContent = t('{n} of {m} lift areas open today', {n:openM.length, m:cards.length});
   const home = cards.filter(c => c.L.home);
-  let sum = home.map(c => `${c.L.short}: ${c.s.pill.toLowerCase()}${c.s.open && c.lastUp && (c.s.running || c.s.cls === 'soon') ? ' ' + t('(last up {t})', {t:c.lastUp}) : ''}`).join(' · ') + '.';
+  let sum = home.map(c => `${t(c.L.short)}: ${c.s.pill.toLowerCase()}${c.s.open && c.lastUp && (c.s.running || c.s.cls === 'soon') ? ' ' + t('(last up {t})', {t:c.lastUp}) : ''}`).join(' · ') + '.';
   const rt = home[0];
   if (rt.s.shut) sum += ' ' + t('Rothorn opens tomorrow at {t}, in {d}.', {t:rt.first, d:rt.s.wait});
   const late = home.find(c => c.s.closingSoon);
