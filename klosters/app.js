@@ -524,16 +524,16 @@ function connRow(c, long) {
     <ol class="legs">${legs(c)}</ol><p class="tt legsrc">${srcLink(timetableUrl(c.from.station.name, c.to.station.name, c.from.departure), t('Full timetable (search.ch)'))}</p></details>`;
 }
 async function renderRoutes(box, list, want, long) {
-  if (!box.children.length) box.innerHTML = list.map(([f, t]) => `<div class="route"><h3>${esc(ST[f][1])} → ${esc(ST[t][1])}</h3><div class="body muted">${esc(t('Loading…'))}</div></div>`).join('');
-  await Promise.all(list.map(async ([f, t], i) => {
+  if (!box.children.length) box.innerHTML = list.map(([f, to]) => `<div class="route"><h3>${esc(ST[f][1])} → ${esc(ST[to][1])}</h3><div class="body muted">${esc(t('Loading…'))}</div></div>`).join('');
+  await Promise.all(list.map(async ([f, to], i) => {
     const body = box.children[i].querySelector('.body');
     const openIdx = [...body.querySelectorAll('details.conn')].findIndex(d => d.open);
     try {
-      const cs = await connections(f, t, want);
+      const cs = await connections(f, to, want);
       body.className = 'body';
       body.innerHTML = cs.length ? cs.map(c => connRow(c, long)).join('') : `<p class="muted">${esc(t('No trains found.'))}</p>`;
       if (openIdx >= 0 && body.querySelectorAll('details.conn')[openIdx]) body.querySelectorAll('details.conn')[openIdx].open = true;
-      if (f === 'dorf' && t === 'platz' && cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inTxt(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); }
+      if (f === 'dorf' && to === 'platz' && cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inTxt(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); }
     } catch (e) {
       body.className = 'body muted';
       body.innerHTML = `${esc(t('Timetable not reachable right now.'))} <a href="https://www.sbb.ch/${lang}">${esc(t('Open SBB'))}</a>`;
