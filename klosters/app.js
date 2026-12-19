@@ -1,0 +1,567 @@
+{
+'use strict';
+const TZ = 'Europe/Zurich';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').toLowerCase().replace(/[–—]/g, '-');
+
+// Optional Google browser key (restrict to referrers maximehk.github.io/* and madrisa.maxhk.ch/*,
+// APIs "Places API (New)" + "Routes API" only). Empty = Coop shows regular hours, car = map on tap only.
+const GOOGLE_KEY = '';
+
+function zurichNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone: TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', weekday:'short', hourCycle:'h23'})
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  return {min: (+p.hour) * 60 + (+p.minute), wd: p.weekday, date: `${p.year}-${p.month}-${p.day}`};
+}
+const zDate = d => new Intl.DateTimeFormat('en-CA', {timeZone: TZ, year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date(d));
+const toMin = hm => { const m = /(\d{1,2}):(\d{2})/.exec(hm || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+const fmtDur = m => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
+const hhmm = d => new Date(d).toLocaleTimeString('de-CH', {hour:'2-digit', minute:'2-digit', timeZone: TZ});
+const stamp = () => hhmm(Date.now());
+const dayWord = d => { const t = zDate(d); if (t === zurichNow().date) return 'today'; return t === zDate(Date.now() + 86400000) ? 'tomorrow' : new Date(d).toLocaleDateString('en-GB', {weekday:'short', timeZone: TZ}); };
+const store = {
+  get(k, maxMs) { try { const c = JSON.parse(localStorage.getItem(k) || 'null'); return c && (maxMs == null || Date.now() - c.t < maxMs) ? c : null; } catch (e) { return null; } },
+  set(k, d) { try { localStorage.setItem(k, JSON.stringify({t: Date.now(), d})); } catch (e) {} },
+};
+function clean(t) {
+  let s = String(t || ''), extra = '';
+  const km = /\|\s*([\d.,]+\s*km)/i.exec(s); if (km) extra = km[1];
+  s = s.split('|')[0].replace(/\((valley )?descent\)/ig, '').replace(/\s+I\s+\d(st|nd|rd|th) section.*$/i, '').replace(/\s{2,}/g, ' ').trim();
+  return {name: s, extra};
+}
+
+/* ---------- freshness: each source records when it last succeeded ---------- */
+const fresh = {};
+const mark = k => { fresh[k] = Date.now(); $('#updated').textContent = stamp(); };
+const STALE = 15 * 60000;
+
+/* ---------- header chips (each jumps to its tab) ---------- */
+const CHIPS = {};
+const CHIP_ORDER = ['aval', 'wind', 'snow', 'train', 'coop'];
+const CHIP_GO = {aval:'mountain/snow', wind:'mountain/forecast', snow:'mountain/forecast', train:'travel', coop:'village'};
+const CHIP_SRC = {aval:'report', wind:'report', snow:'weather', train:'chipTrain', coop:''};
+function chip(key, text, tone = '') { CHIPS[key] = text ? {text, tone} : null; renderChips(); }
+function renderChips() {
+  $('#chips').innerHTML = CHIP_ORDER.filter(k => CHIPS[k]).map(k => {
+    const c = CHIPS[k], src = CHIP_SRC[k], old = src && fresh[src] && Date.now() - fresh[src] > STALE;
+    return `<button type="button" class="${esc(c.tone)}${old ? ' stale' : ''}" data-go="${CHIP_GO[k]}">${esc(c.text)}${old ? ' · old' : ''}</button>`;
+  }).join('');
+}
+$('#chips').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { const [t, sec] = b.dataset.go.split('/'); setTab(t, sec); } });
+
+/* =========================================================
+   1. Live lift, slope, snow & avalanche report (api.davos.ch)
+   ========================================================= */
+const REPORT = 'https://api.davos.ch/en/discover/mountains-in-davos-klosters/winter-sports-report/lifts-and-piste-report';
+const MAIN = [
+  {name:'Gotschnabahn', grp:'Parsenn Klosters', home:true, short:'Gotschna',
+   m:t => t.includes('klosters') && t.includes('gotschnaboden') && !t.includes('gotschnagrat'), s2:t => t.includes('gotschnagrat'),
+   down:'16:22', downNote:'from Gotschnagrat · 16:30 from Gotschnaboden',
+   valley:{groups:['Parsenn Klosters','Parsenn Davos'], re:/klosters|serneus|küblis/i}},
+  {name:'Madrisabahn', grp:'Madrisa', home:true, short:'Madrisa',
+   m:t => t.includes('saaseralp'), down:'17:00', downNote:'from Saaseralp',
+   valley:{groups:['Madrisa'], re:/klosters|saas|schlappin|valley/i}},
+  {name:'Parsennbahn', grp:'Parsenn Davos', m:t => t.includes('höhenweg') && t.includes('davos'), s2:t => t.includes('höhenweg') && t.includes('weissfluhjoch'), down:'16:50', downNote:'from Weissfluhjoch'},
+  {name:'Jakobshorn', grp:'Jakobshorn', m:t => t.includes('ischalp') && t.includes('davos'), s2:t => t.includes('jschalp') && t.includes('jakobshorn'), down:'16:37', downNote:'from the summit'},
+  {name:'Rinerhorn', grp:'Rinerhorn', m:t => t.includes('jatzmeder'), down:'16:45', downNote:'from the top'},
+  {name:'Pischa', grp:'Pischa', m:t => t.includes('pischa'), down:'16:30', downNote:'from the top'},
+];
+
+function liftNow(item, upper, now) {
+  if (!item) return {cls:'off', pill:'No data', msg:'Not in today’s report', open:false};
+  if (item.status !== 'OPEN') return {cls:'off', pill:'Closed', msg: clean(item.remarks || item.additionalStatusName || '').name || 'Closed today', open:false};
+  const [a, b] = String(item.operatingHours || '').split('-').map(toMin);
+  const partial = upper && upper.status !== 'OPEN';
+  if (a == null || b == null) return {cls:'run', pill: partial ? 'Lower section only' : 'Open', msg:'', open:true, partial};
+  if (now.min < a) return {cls:'soon', pill:'Opens ' + item.operatingHours.split('-')[0].trim(), msg:`First ride in ${fmtDur(a - now.min)}`, open:true, partial};
+  if (now.min < b) return {cls: partial ? 'down' : 'run', pill: partial ? 'Lower section only' : 'Running', msg: b - now.min <= 90 ? `Last ride up in ${fmtDur(b - now.min)}` : '', open:true, partial, running:true};
+  return {cls:'down', pill:'Uphill over', msg:'Rides up are over for today', open:true, partial};
+}
+const dot = st => `<i class="dot ${st === 'OPEN' ? 'on' : ''}"></i>`;
+const stLabel = st => st === 'OPEN' ? 'open' : 'closed';
+
+function cardBody({L, s, li, sl, item, upper, first, lastUp, valley}) {
+  const open = items => items.filter(i => i.status === 'OPEN').length;
+  return `${s.msg ? `<p class="msg">${esc(s.msg)}</p>` : ''}
+    ${s.open ? `
+    <div class="times">
+      <div>First up<strong>${esc(first || '–')}</strong></div>
+      <div>Last up<strong>${esc(lastUp || '–')}</strong></div>
+      <div>Last down<strong>${esc(L.down)}<sup>*</sup></strong></div>
+    </div>
+    <p class="tt">* ${esc(L.downNote)}, published timetable</p>
+    ${upper ? `<p class="secs"><span>${dot(item.status)}Lower section ${stLabel(item.status)}</span><span>${dot(upper.status)}Upper section ${stLabel(upper.status)}${upper.operatingHours ? ' · ' + esc(upper.operatingHours) : ''}</span></p>` : ''}
+    ${L.home ? `<div class="counts"><span><b>${open(li)}</b>/${li.length} lifts</span>${sl.length ? `<span><b>${open(sl)}</b>/${sl.length} runs open</span>` : ''}</div>` : ''}
+    ${valley.length ? `<p class="vh">Runs down to the valley · ${open(valley)} of ${valley.length} open</p><ul class="valley">${valley.map(v => { const c = clean(v.title); return `<li>${dot(v.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(v.status)}</small></li>`; }).join('')}</ul>` : ''}
+    ` : ''}
+    ${li.length ? `<details><summary>All lifts${sl.length ? ' and runs' : ''}</summary>
+      <ul class="all">${li.map(i => `<li>${dot(i.status)}<span>${esc(clean(i.title).name)}</span><small>${esc(i.operatingHours || stLabel(i.status))}</small></li>`).join('')}</ul>
+      ${sl.length ? `<ul class="all">${sl.map(i => { const c = clean(i.title); return `<li>${dot(i.status)}<span>${esc(c.name)}</span><small>${esc([i.colorName, c.extra].filter(Boolean).join(' · '))}</small></li>`; }).join('')}</ul>` : ''}
+    </details>` : ''}`;
+}
+
+function renderReport(rep) {
+  const tab = k => (rep.tabs.find(t => t.key === k) || {}).content;
+  const lifts = tab('lifts') || [], slopes = tab('slopes') || [];
+  const now = zurichNow();
+  const grp = (list, name) => (list.find(g => g.title === name) || {items: []}).items;
+  const open = items => items.filter(i => i.status === 'OPEN').length;
+
+  const cards = MAIN.map(L => {
+    const li = grp(lifts, L.grp), sl = grp(slopes, L.grp);
+    const item = li.find(i => L.m(norm(i.title)));
+    const upper = L.s2 ? li.find(i => L.s2(norm(i.title)) && i !== item) : null;
+    const s = liftNow(item, upper, now);
+    const [first, lastUp] = String(item?.operatingHours || '').split('-').map(x => x.trim());
+    const valley = L.valley ? L.valley.groups.flatMap(g => grp(slopes, g)).filter(i => L.valley.re.test(i.title) && i.type !== 'SLEDDING_TRAIL') : [];
+    return {L, s, li, sl, item, upper, first, lastUp, valley};
+  });
+  const openRows = (() => { try { return JSON.parse(localStorage.getItem('openLifts') || '[]'); } catch (e) { return []; } })();
+
+  $('#liftList').innerHTML = cards.filter(c => c.L.home).map(c => `
+    <article class="lift home${c.s.open ? '' : ' closed'}">
+      <div class="hd"><h3>${esc(c.L.name)}</h3><span class="pill ${c.s.cls}">${esc(c.s.pill)}</span></div>
+      ${cardBody(c)}
+    </article>`).join('');
+  $('#liftOthers').innerHTML = cards.filter(c => !c.L.home).map(c => `
+    <details class="lrow${c.s.open ? '' : ' closed'}" data-lift="${esc(c.L.name)}"${openRows.includes(c.L.name) ? ' open' : ''}>
+      <summary><span class="ln">${esc(c.L.name)}</span><span class="pill ${c.s.cls}">${esc(c.s.pill)}</span><span class="lt">${c.s.open && c.first ? esc(`${c.first}–${c.lastUp}`) : ''}</span></summary>
+      <div class="lbody">${cardBody(c)}</div>
+    </details>`).join('');
+
+  const openM = cards.filter(c => c.s.open);
+  $('#liftsTitle').textContent = `${openM.length} of ${cards.length} mountains open today`;
+  const home = cards.filter(c => c.L.home);
+  const homeRun = home.filter(c => c.s.running), homeSoon = home.filter(c => c.s.cls === 'soon');
+  let sum;
+  if (homeRun.length === home.length) sum = `${home.map(c => c.L.short).join(' and ')} are running (last up ${home.map(c => c.lastUp).join(' / ')}).`;
+  else sum = home.map(c => `${c.L.short}: ${c.s.pill.toLowerCase()}${c.s.open && c.lastUp && c.s.cls !== 'down' ? ` (last up ${c.lastUp})` : ''}`).join(' · ') + '.';
+  if (homeSoon.length && !homeRun.length) sum = `${homeSoon.map(c => c.L.short).join(' and ')} open at ${homeSoon[0].first}. ` + sum;
+  const late = home.find(c => c.s.msg && c.s.running);
+  if (late) sum += ` ${late.L.short}: ${late.s.msg.toLowerCase()}.`;
+  $('#summary').textContent = sum;
+
+  // avalanche, merged
+  const av = tab('avalanche');
+  const want = ['Northern Prättigau', 'Southern Prättigau', 'Davos'];
+  const groups = [];
+  for (const b of (av?.bulletins || []).filter(b => want.includes(b.regionName))) {
+    const pr = (b.problems || [])[0];
+    const key = [b.danger?.level, b.danger?.sign, pr?.type, pr?.elevation?.label, (pr?.aspects || []).join(), b.validTo].join('|');
+    const g = groups.find(x => x.key === key);
+    if (g) g.regions.push(b.regionName); else groups.push({key, b, pr, regions: [b.regionName]});
+  }
+  const names = r => r.includes('Northern Prättigau') && r.includes('Southern Prättigau') ? ['Prättigau', ...r.filter(x => !/Prättigau/.test(x))] : r;
+  $('#aval').innerHTML = groups.length ? groups.map(({b, pr, regions}) => {
+    const d = b.danger || {};
+    return `<div class="av lv${+d.level || 0}"><div class="lvl">${esc(d.level)}${esc(d.sign || '')}</div>
+      <div><strong>${esc(d.label || '')} · ${esc(names(regions).join(', '))}</strong>
+      <small>${pr ? esc(`${pr.typeLabel}, ${pr.elevation?.label || ''}${pr.aspects?.length ? ', facing ' + pr.aspects.join(' ') : ''}`) : 'No particular problem listed'}<br>valid until ${esc(dayWord(b.validTo))} ${esc(hhmm(b.validTo))}</small></div></div>`;
+  }).join('') : '<p class="muted">No avalanche bulletin in the feed right now.</p>';
+  if (groups.length) { const d = groups[0].b.danger; chip('aval', `Avalanche ${d.level}${d.sign || ''}`, 'lv' + d.level); }
+
+  // snow stations
+  const st = (tab('stations')?.stations || []).slice();
+  const main = ['Klosters', 'Madrisa', 'Weissfluhjoch'];
+  const val = (s, k) => s.values.find(x => x.key === k);
+  const stCard = s => {
+    const dep = val(s, 'snowDepth'), n24 = val(s, 'freshSnow24h'), n7 = val(s, 'freshSnow7d'), air = val(s, 'airTemperature'), wm = val(s, 'windMean'), wg = val(s, 'windGust'), wd = val(s, 'windDirection');
+    const facts = [n24 || n7 ? `new ${n24 ? n24.display : '–'} (24 h) · ${n7 ? n7.display : '–'} (7 days)` : '', air ? air.display : '',
+      wm ? `wind ${wm.value}${wg ? '/' + wg.value : ''} km/h ${wd ? wd.display : ''}` : ''].filter(Boolean);
+    return `<div class="stn"><div class="sh"><strong>${esc(s.title)}</strong><small>${esc(s.elevationLabel)} · ${esc(s.measuredAtLabel ? s.measuredAtLabel.split(' ')[1] : '')}${s.isOutdated ? ' (old)' : ''}</small></div>
+      <div class="sd">${esc(dep ? dep.display : '–')}</div><div class="sf${wg && wg.value >= 50 ? ' gust' : ''}">${facts.map(esc).join('<br>')}</div></div>`;
+  };
+  const m1 = main.map(n => st.find(s => s.title === n)).filter(Boolean), m2 = st.filter(s => !main.includes(s.title));
+  $('#stations').innerHTML = m1.map(stCard).join('') || '<p class="muted">No station data.</p>';
+  $('#stations2').innerHTML = m2.map(stCard).join('');
+  $('#moreStations').hidden = !m2.length;
+  const wf = st.find(s => s.title === 'Weissfluhjoch');
+  if (wf) { const a = val(wf, 'airTemperature'), g = val(wf, 'windGust'); chip('wind', `Weissfluhjoch ${a ? a.display.replace(' °C', '°') : ''}${g ? ', gusts ' + g.value : ''}`, g && g.value >= 50 ? 'warn' : ''); }
+
+  // sledging, cross-country
+  const tob = grp(tab('tobogganing') || [], 'Klosters'), xc = grp(tab('crossCountry') || [], 'Klosters');
+  $('#extras').innerHTML = `
+    <div class="card"><h3>Sledge runs, Klosters · ${open(tob)} of ${tob.length} open</h3><ul class="all">${tob.map(i => { const c = clean(i.title); return `<li>${dot(i.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(i.status)}</small></li>`; }).join('') || '<li>No data</li>'}</ul>
+    <p class="muted xc">Cross-country, Klosters: ${open(xc)} of ${xc.length} trails open.</p></div>`;
+  $('#srcMountain').textContent = `Lifts, runs, sledging and snow stations: Davos Klosters lift & piste report, checked ${hhmm(fresh.report || Date.now())}. Avalanche: SLF. Forecast: Open-Meteo. Last rides down: published timetable.`;
+}
+$('#liftOthers').addEventListener('toggle', () => {
+  try { localStorage.setItem('openLifts', JSON.stringify($$('#liftOthers details.lrow[open]').map(d => d.dataset.lift))); } catch (e) {}
+}, true);
+
+function slimReport(c) { // drop the heavy snow-depth history before caching
+  try { const s = c.tabs.find(t => t.key === 'stations'); if (s?.content?.stations) s.content.stations.forEach(x => { delete x.week; }); delete s?.content?.map; } catch (e) {}
+  return c;
+}
+async function loadReport(force) {
+  const cached = store.get('report', 5 * 60000);
+  if (cached && !force) { fresh.report = cached.t; renderReport(cached.d); $('#updated').textContent = hhmm(cached.t); return; }
+  try {
+    const r = await fetch(REPORT, {cache: 'no-store'}); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rep = ((await r.json()).content || []).find(x => x.type === 'spotintegrations_reports');
+    if (!rep) throw new Error('report block missing');
+    const c = slimReport(rep.content); store.set('report', c); mark('report'); renderReport(c);
+  } catch (e) {
+    const old = store.get('report');
+    if (old) { fresh.report = old.t; renderReport(old.d); renderChips(); return; }
+    $('#liftList').innerHTML = `<p class="muted">The live lift report didn't load (${esc(e.message)}). <a href="https://www.davos.ch/en/discover/mountains-in-davos-klosters/winter-sports-report/lifts-and-piste-report">Open it on davos.ch</a>.</p>`;
+    $('#summary').textContent = 'Live lift report unavailable right now.';
+  }
+}
+
+/* =========================================================
+   2. Webcams — only loaded once the Webcams tab is opened
+   ========================================================= */
+const CAM = 'https://www.davosklostersmountains.ch/';
+const FERATEL = id => `https://webtv.feratel.com/webtv/?cam=${id}&t=9&design=v5&c0=0&c2=1&c8=0&c11=0&c34=0&lg=en&s=0&c19=0&c37=0`;
+const cam = (dir, id, size = 'img-lightbox-teaser') => `${dir}/${id}/image-thumb__${id}__${size}/image.jpg`;
+const CAMS = [
+  {g:'Around Klosters'},
+  {name:'Weissfluhjoch panorama', alt:'2662 m · 360°', wide:true, src:cam('webcams/Parsenn%20Panorama', 615, 'img-lightbox-teaser-lg'), live:4002},
+  {name:'Gotschna', alt:'seen from Parsenn', src:cam('webcams/Parsenn%20Blick%20Gotschna', 605)},
+  {name:'Schifer', alt:'Parsenn, above Klosters', src:cam('webcams/Parsenn%20Blick%20Schifer', 603)},
+  {name:'Dorftäli', alt:'Parsenn', src:cam('webcams/Parsenn%20Blick%20Dorft%C3%A4li', 607)},
+  {name:'Madrisa panorama', alt:'Saaseralp · 360°', wide:true, src:cam('webcams/Madrisa%20Panorama', 619, 'img-lightbox-teaser-lg'), live:4007},
+  {name:'Madrisaland', alt:'middle, 1892 m', src:cam('webcams/Madrsia%20Madrisaland', 623)},
+  {name:'Schaffürggli', alt:'top station, 2390 m', src:cam('webcams/Madrisa%20Schaff%C3%BCrggli', 621)},
+  {g:'Peaks around'},
+  {name:'Jakobshorn panorama', alt:'2590 m · 360°', wide:true, src:cam('webcams/Jakobshorn%20Panorama', 31, 'img-lightbox-teaser-lg'), live:4003},
+  {name:'Jakobshorn summit', alt:'looking across to Parsenn', src:cam('webcams/Jakobshorn%20Blick%20Gipfel%20Davos', 29)},
+  {name:'Jakobshorn', alt:'looking up at the summit', src:cam('Webcams/blick-jakobshorn', 213766)},
+  {name:'Rinerhorn panorama', alt:'2490 m · 360°', wide:true, src:cam('webcams/Rinerhorn%20Panorama', 617, 'img-lightbox-teaser-lg'), live:4310},
+  {name:'Jatzmeder', alt:'Rinerhorn top station', src:cam('webcams/Rinerhorn%20Blick%20Jatzmeder', 609)},
+  {name:'Juonli', alt:'Rinerhorn', src:cam('webcams/Rinerhorn%20Blick%20Juonli', 613)},
+];
+const bust = () => 't=' + Math.floor(Date.now() / 300000);
+const camFig = (c, q) => `<figure class="cam${c.wide ? ' wide' : ''}">
+    <div class="frame"><a href="${esc(CAM + c.src.replace(/img-lightbox-teaser(-lg)?/, 'lightbox'))}"><img loading="lazy" alt="${esc(c.name)} webcam" src="${esc(CAM + c.src + '?' + q)}"></a></div>
+    <figcaption><span class="cn">${esc(c.name)} <small>${esc(c.alt)}</small></span>${c.live ? `<button class="mini" type="button" data-live="${c.live}">Play 360°</button>` : ''}</figcaption>
+  </figure>`;
+function renderCams() {
+  if ($('.frame[data-live]')) return; // don't kill a running 360° player
+  const q = bust(), t = stamp();
+  let html = '', row = [];
+  const flush = () => { if (row.length) { html += `<div class="camrow">${row.join('')}</div>`; row = []; } };
+  for (const c of CAMS) {
+    if (c.g) { flush(); html += `<h3 class="group">${esc(c.g)} <small>stills loaded ${t}</small></h3>`; }
+    else if (c.wide) { flush(); html += camFig(c, q); }
+    else row.push(camFig(c, q));
+  }
+  flush();
+  $('#camList').innerHTML = html;
+  $$('#camList img').forEach(img => img.addEventListener('error', () => {
+    const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = 'Webcam image not available right now.'; img.replaceWith(ph);
+  }, {once:true}));
+  mark('cams');
+}
+$('#camList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-live]'); if (!b) return;
+  const fr = b.closest('figure').querySelector('.frame');
+  if (fr.dataset.live) { delete fr.dataset.live; renderCams(); return; }
+  fr.dataset.live = '1';
+  fr.innerHTML = `<iframe title="360° live webcam" allow="fullscreen" allowfullscreen src="${esc(FERATEL(b.dataset.live))}"></iframe>`;
+  b.textContent = 'Back to still';
+});
+const heroWide = matchMedia('(min-width: 900px)');
+function renderHero() { // desktop only; phones skip the image entirely
+  if (!heroWide.matches) return;
+  $('#heroImg').src = CAM + cam('webcams/Parsenn%20Blick%20Gotschna', 605, 'lightbox') + '?' + bust();
+  $('#heroTime').textContent = 'loaded ' + stamp();
+}
+heroWide.addEventListener('change', renderHero);
+
+/* =========================================================
+   3. Forecast (Open-Meteo)
+   ========================================================= */
+const SPOTS = [
+  {n:'Klosters Platz', lat:46.869, lon:9.882, el:1190},
+  {n:'Gotschnagrat', lat:46.858, lon:9.847, el:2285},
+  {n:'Weissfluhjoch', lat:46.833, lon:9.806, el:2662},
+  {n:'Madrisa Saaseralp', lat:46.904, lon:9.906, el:2200},
+  {n:'Jakobshorn', lat:46.773, lon:9.858, el:2590},
+  {n:'Rinerhorn', lat:46.746, lon:9.874, el:2490},
+];
+const WMO = {0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Drizzle',53:'Drizzle',55:'Drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm'};
+const snowTxt = v => v >= 1 ? `<b class="snow">${Math.round(v)} cm snow</b>` : v > 0 ? 'a dusting' : 'no snow';
+function renderWeather(d) {
+  $('#wx').innerHTML = d.map((w, i) => {
+    const s = SPOTS[i], c = w.current, y = w.daily, gust = Math.round(c.wind_gusts_10m);
+    return `<div class="stn"><div class="sh"><strong>${esc(s.n)}</strong><small>${s.el} m</small></div>
+      <div class="sd">${Math.round(c.temperature_2m)}°</div>
+      <div class="sf">Now: ${esc(WMO[c.weather_code] || '—')}, wind ${Math.round(c.wind_speed_10m)}/<span class="${gust >= 50 ? 'gust' : ''}">${gust}</span> km/h<br>
+        Today: ${Math.round(y.temperature_2m_min[0])}…${Math.round(y.temperature_2m_max[0])}°, ${snowTxt(y.snowfall_sum[0])}, ${Math.round(y.sunshine_duration[0] / 3600)} h sun<br>
+        Tomorrow: ${esc(WMO[y.weather_code[1]] || '—')}, ${Math.round(y.temperature_2m_min[1])}…${Math.round(y.temperature_2m_max[1])}°, ${snowTxt(y.snowfall_sum[1])}</div></div>`;
+  }).join('');
+  const wf = d[2];
+  if (wf) { const t1 = wf.daily.snowfall_sum[1]; chip('snow', t1 >= 1 ? `+${Math.round(t1)} cm tomorrow` : 'No snow tomorrow', t1 >= 1 ? 'good' : ''); }
+}
+async function loadWeather(force) {
+  const cached = store.get('weather', 30 * 60000);
+  if (cached && !force) { fresh.weather = cached.t; renderWeather(cached.d); return; }
+  const u = new URL('https://api.open-meteo.com/v1/forecast');
+  u.search = new URLSearchParams({
+    latitude: SPOTS.map(s => s.lat).join(','), longitude: SPOTS.map(s => s.lon).join(','), elevation: SPOTS.map(s => s.el).join(','),
+    current: 'temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m',
+    daily: 'temperature_2m_max,temperature_2m_min,snowfall_sum,sunshine_duration,weather_code',
+    timezone: TZ, forecast_days: '2', wind_speed_unit: 'kmh',
+  });
+  try {
+    const r = await fetch(u); if (!r.ok) throw new Error(r.status);
+    let d = await r.json(); if (!Array.isArray(d)) d = [d];
+    store.set('weather', d); mark('weather'); renderWeather(d);
+  } catch (e) { $('#wx').innerHTML = '<p class="muted">Forecast not reachable right now.</p>'; }
+}
+
+/* =========================================================
+   4. Trains (transport.opendata.ch), train-only by station id, expandable legs
+   ========================================================= */
+const ST = {dorf:['8509067','Klosters Dorf'], platz:['8509068','Klosters Platz'], davos:['8509072','Davos Dorf']};
+const LOCAL = [['dorf','platz'], ['platz','dorf'], ['platz','davos'], ['davos','platz']];
+const LONG = [['platz','home'], ['home','platz']];
+const durMin = s => { const m = /(\d+)d(\d+):(\d+)/.exec(s || ''); return m ? (+m[1]) * 1440 + (+m[2]) * 60 + (+m[3]) : null; };
+const depTime = c => new Date((c.from.prognosis && c.from.prognosis.departure) || c.from.departure);
+const lineName = j => { const cat = j.category || '', num = String(j.number || ''); return num && num.length <= 2 ? cat + num : cat; };
+
+async function connections(from, to, want) {
+  const u = new URL('https://transport.opendata.ch/v1/connections');
+  const p = new URLSearchParams({from: ST[from][0], to: ST[to][0], limit: String(want + 2)});
+  p.append('transportations[]', 'train');
+  u.search = p;
+  const r = await fetch(u); if (!r.ok) throw new Error(r.status);
+  return ((await r.json()).connections || []).filter(c => depTime(c) - Date.now() >= 60000).slice(0, want);
+}
+function legs(c) {
+  return (c.sections || []).map(s => {
+    if (s.walk || !s.journey) { const w = s.walk && s.walk.duration ? Math.round(s.walk.duration / 60) : null; return `<li class="walk">Walk${w ? ' ' + w + ' min' : ''}${s.arrival?.station?.name ? ' to ' + esc(s.arrival.station.name) : ''}</li>`; }
+    const d = s.departure, a = s.arrival, late = d.delay ? `<span class="late">+${d.delay}</span>` : '';
+    return `<li><b>${esc(lineName(s.journey))}</b> towards ${esc(s.journey.to || '')}<br>
+      ${esc(hhmm(d.departure))}${late} ${esc(d.station.name)}${d.platform ? ', <b>platform ' + esc(d.platform) + '</b>' : ''}<br>
+      ${esc(hhmm(a.arrival))} ${esc(a.station.name)}${a.platform ? ', platform ' + esc(a.platform) : ''}</li>`;
+  }).join('');
+}
+function connRow(c, long) {
+  const dep = c.from.departure, prog = c.from.prognosis && c.from.prognosis.departure;
+  const late = prog ? Math.round((new Date(prog) - new Date(dep)) / 60000) : 0;
+  const js = (c.sections || []).filter(s => s.journey);
+  const via = js.slice(1).map(s => s.departure?.station?.name).filter(Boolean);
+  const inMin = Math.round((depTime(c) - Date.now()) / 60000);
+  const d = durMin(c.duration);
+  const meta = [long ? (c.transfers ? `${c.transfers} change${c.transfers === 1 ? '' : 's'}${via.length ? ' (' + via.join(', ') + ')' : ''}` : 'direct') : ''].filter(Boolean).join(' · ');
+  return `<details class="conn"><summary>
+    <div class="t">${esc(hhmm(dep))}${late > 0 ? `<span class="late">+${late}</span>` : ''}</div>
+    <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || 'Train')}</b> ${inMin < 60 ? `<span class="in">in ${inMin} min</span>` : ''}<br><small>${c.from.platform ? 'pl. ' + esc(c.from.platform) + ' → ' : ''}arr. ${esc(hhmm(c.to.arrival))}${meta ? ' · ' + esc(meta) : ''}</small></div>
+    <div class="d">${d != null ? fmtDur(d) : ''}</div></summary>
+    <ol class="legs">${legs(c)}</ol></details>`;
+}
+async function renderRoutes(box, list, want, long) {
+  if (!box.children.length) box.innerHTML = list.map(([f, t]) => `<div class="route"><h3>${esc(ST[f][1])} → ${esc(ST[t][1])}</h3><div class="body muted">Loading…</div></div>`).join('');
+  await Promise.all(list.map(async ([f, t], i) => {
+    const body = box.children[i].querySelector('.body');
+    const openIdx = [...body.querySelectorAll('details.conn')].findIndex(d => d.open);
+    try {
+      const cs = await connections(f, t, want);
+      body.className = 'body';
+      body.innerHTML = cs.length ? cs.map(c => connRow(c, long)).join('') : '<p class="muted">No trains found.</p>';
+      if (openIdx >= 0 && body.querySelectorAll('details.conn')[openIdx]) body.querySelectorAll('details.conn')[openIdx].open = true;
+      if (f === 'dorf' && t === 'platz' && cs[0]) { chip('train', `Train Dorf→Platz ${hhmm(cs[0].from.departure)}`); mark('chipTrain'); }
+    } catch (e) {
+      body.className = 'body muted';
+      body.innerHTML = 'Timetable not reachable right now. <a href="https://www.sbb.ch/en">Open SBB</a>';
+    }
+  }));
+  mark('trains');
+}
+async function loadChipTrain() {
+  try { const cs = await connections('dorf', 'platz', 1); if (cs[0]) { chip('train', `Train Dorf→Platz ${hhmm(cs[0].from.departure)}`); mark('chipTrain'); } } catch (e) {}
+}
+let seg = 'local';
+function loadTrains() {
+  if (seg === 'local') return renderRoutes($('#localTrains'), LOCAL, 3, false);
+  if (!home) return;
+  return renderRoutes($('#longTrains'), LONG, 3, true);
+}
+function setSeg(s, quiet) {
+  seg = s;
+  $$('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.seg === s)));
+  $('#s-local').hidden = s !== 'local'; $('#s-home').hidden = s !== 'home';
+  if (!quiet) { history.replaceState(null, '', s === 'home' ? '#travel-home' : '#travel'); loadTrains(); if (s === 'home') loadDrive(); }
+}
+$('.seg').addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (b) setSeg(b.dataset.seg); });
+
+/* ---------- car: Google Maps only on tap; Routes text line only with a key ---------- */
+$('#p-travel').addEventListener('click', e => {
+  const b = e.target.closest('button[data-map]'); if (!b) return;
+  const [o, d] = b.dataset.map.split('|');
+  const box = $('#mapBox');
+  box.innerHTML = `<figure><div class="mapph">Loading map…</div><iframe title="Driving ${esc(o)} to ${esc(d)}" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?saddr=${encodeURIComponent(o)}&daddr=${encodeURIComponent(d)}&output=embed"></iframe>
+    <figcaption><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&travelmode=driving">Open ${esc(o)} → ${esc(d)} in Google Maps</a></figcaption></figure>`;
+  box.querySelector('iframe').addEventListener('load', () => box.querySelector('.mapph')?.remove(), {once:true});
+});
+async function loadDrive() {
+  if (!GOOGLE_KEY) return;
+  if (!home) return;
+  for (const el of $$('[data-drive]')) {
+    const [o, d] = el.dataset.drive.split('|');
+    try {
+      let r = store.get('drive:' + o, 10 * 60000)?.d;
+      if (!r) {
+        const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {method:'POST', headers:{'Content-Type':'application/json', 'X-Goog-Api-Key':GOOGLE_KEY, 'X-Goog-FieldMask':'routes.duration,routes.distanceMeters,routes.staticDuration'},
+          body: JSON.stringify({origin:{address:o}, destination:{address:d}, travelMode:'DRIVE', routingPreference:'TRAFFIC_AWARE'})});
+        if (!res.ok) throw new Error(res.status);
+        r = (await res.json()).routes[0]; store.set('drive:' + o, r);
+      }
+      const m = Math.round(parseInt(r.duration) / 60), base = Math.round(parseInt(r.staticDuration) / 60);
+      el.innerHTML = `${esc(o.split(',')[0])} → ${esc(d.split(',')[0])} by car now: <b>${fmtDur(m)}</b> · ${Math.round(r.distanceMeters / 1000)} km${m - base >= 5 ? ` <span class="late">+${m - base} min traffic</span>` : ''}`;
+    } catch (e) { el.textContent = ''; }
+  }
+}
+
+/* ---------- home station: chosen by the viewer, stored only in this browser ---------- */
+let home = (() => { try { const h = JSON.parse(localStorage.getItem('homeStation') || 'null'); return h && h.id && h.name ? h : null; } catch (e) { return null; } })();
+function renderHome() {
+  $('#seg-home').textContent = home ? home.name : 'Home';
+  $('#homeForm').hidden = !!home; $('#homeTrips').hidden = !home;
+  if (!home) { delete ST.home; return; }
+  ST.home = [home.id, home.name];
+  $('#homeName').textContent = home.name;
+  $('#longTrains').innerHTML = '';
+  $('#mapBox').innerHTML = '';
+  const pairs = [['Klosters Platz', home.name], [home.name, 'Klosters Platz']];
+  $('#driveLines').innerHTML = pairs.map(([o, d]) => `<p class="drive" data-drive="${esc(o)}, Switzerland|${esc(d)}, Switzerland"></p>`).join('');
+  $('#carBtns').innerHTML = pairs.map(([o, d]) => `<button class="btn" type="button" data-map="${esc(o)}|${esc(d)}">Show drive time ${esc(o.replace(' Platz', ''))} → ${esc(d.replace(' Platz', ''))}</button>`).join('');
+}
+function setHome(h) {
+  home = h;
+  try { h ? localStorage.setItem('homeStation', JSON.stringify(h)) : localStorage.removeItem('homeStation'); } catch (e) {}
+  renderHome();
+  if (h && current === 'travel' && seg === 'home') { loadTrains(); loadDrive(); }
+  if (!h) { $('#homeQ').value = ''; $('#homeHits').innerHTML = ''; $('#homeQ').focus(); }
+}
+let homeTimer = 0;
+$('#homeQ').addEventListener('input', () => {
+  clearTimeout(homeTimer);
+  const q = $('#homeQ').value.trim();
+  if (q.length < 2) { $('#homeHits').innerHTML = ''; return; }
+  homeTimer = setTimeout(async () => {
+    try {
+      const r = await fetch('https://transport.opendata.ch/v1/locations?type=station&query=' + encodeURIComponent(q));
+      const st = ((await r.json()).stations || []).filter(x => x.id && x.name && (x.icon === 'train' || !x.icon)).slice(0, 6);
+      $('#homeHits').innerHTML = st.length ? st.map(x => `<li><button type="button" data-id="${esc(x.id)}" data-name="${esc(x.name)}">${esc(x.name)}</button></li>`).join('') : '<li class="muted">No train station found.</li>';
+    } catch (e) { $('#homeHits').innerHTML = '<li class="muted">Station search not reachable right now.</li>'; }
+  }, 300);
+});
+$('#homeForm').addEventListener('submit', e => { e.preventDefault(); const b = $('#homeHits button'); if (b) b.click(); });
+$('#homeHits').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) setHome({id: b.dataset.id, name: b.dataset.name}); });
+$('#homeChange').addEventListener('click', () => { const keep = home; setHome(null); $('#homeQ').placeholder = 'Currently ' + keep.name + ' · type a new station'; });
+$('#homeForget').addEventListener('click', () => setHome(null));
+renderHome();
+
+/* =========================================================
+   5. Coop Klosters Platz
+   ========================================================= */
+const COOP_PLACE = 'ChIJoeWq0JyohEcRud8altRZim0';
+const COOP = [['Mon','08:00','19:00'],['Tue','08:00','19:00'],['Wed','08:00','19:00'],['Thu','08:00','19:00'],['Fri','08:00','19:00'],['Sat','08:00','19:00'],['Sun','08:00','18:00']];
+const WD = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const COOP_SPECIAL = {'2026-12-24':['08:00','17:00'], '2026-12-25':null, '2026-12-26':['08:00','18:00'], '2026-12-31':['08:00','18:00'], '2027-01-01':['08:00','18:00']};
+const two = n => String(n).padStart(2, '0');
+function setCoopNow(open, close, nextLabel) {
+  const el = $('#coopNow'), now = zurichNow();
+  if (open != null && now.min >= open && now.min < close) {
+    const t = `${two(Math.floor(close / 60))}:${two(close % 60)}`;
+    el.className = 'open yes'; el.textContent = `Open now · closes ${t}${close - now.min <= 60 ? ` (in ${close - now.min} min)` : ''}`;
+    chip('coop', `Coop till ${t}`);
+  } else { el.className = 'open no'; el.textContent = nextLabel; chip('coop', 'Coop closed', 'warn'); }
+}
+function renderCoopStatic() {
+  const now = zurichNow();
+  const sp = Object.prototype.hasOwnProperty.call(COOP_SPECIAL, now.date) ? COOP_SPECIAL[now.date] : undefined;
+  const t = COOP.find(x => x[0] === now.wd);
+  $('#coopHours').innerHTML = COOP.map(([d, o, c]) => `<li class="${d === now.wd ? 'today' : ''}"><span>${d}</span><span>${o}–${c}</span></li>`).join('');
+  const hrs = sp === undefined ? [t[1], t[2]] : sp;
+  if (!hrs) { setCoopNow(null, null, 'Closed today (holiday)'); return; }
+  const o = toMin(hrs[0]), c = toMin(hrs[1]);
+  setCoopNow(o, c, now.min < o ? `Closed · opens ${hrs[0]}` : `Closed · opens tomorrow ${COOP[(WD.indexOf(now.wd) + 1) % 7][1]}`);
+}
+async function renderCoop() {
+  if (!GOOGLE_KEY) { renderCoopStatic(); return; }
+  try {
+    let d = store.get('coopHours', 6 * 3600000)?.d;
+    if (!d) {
+      const r = await fetch(`https://places.googleapis.com/v1/places/${COOP_PLACE}?fields=currentOpeningHours&languageCode=en&key=${encodeURIComponent(GOOGLE_KEY)}`);
+      if (!r.ok) throw new Error(r.status); d = await r.json(); store.set('coopHours', d);
+    }
+    const h = d.currentOpeningHours; if (!h) throw new Error('no hours');
+    const now = zurichNow(), ti = WD.indexOf(now.wd);
+    $('#coopHours').innerHTML = (h.weekdayDescriptions || []).map((line, i) => { const [dd, ...rest] = line.split(': '); return `<li class="${i === ti ? 'today' : ''}"><span>${esc(dd.slice(0, 3))}</span><span>${esc(rest.join(': '))}</span></li>`; }).join('');
+    const m = p => p.hour * 60 + (p.minute || 0);
+    const today = (h.periods || []).filter(p => p.open && p.open.day === (ti + 1) % 7);
+    const cur = today.find(p => p.close && now.min >= m(p.open) && now.min < m(p.close)), next = today.find(p => now.min < m(p.open));
+    if (cur) setCoopNow(m(cur.open), m(cur.close)); else setCoopNow(null, null, next ? `Closed · opens ${two(next.open.hour)}:${two(next.open.minute || 0)}` : 'Closed for today');
+    $('#coopNote').textContent = 'Live from Google Maps (refreshed every 6 hours), holiday hours included.';
+  } catch (e) { renderCoopStatic(); }
+}
+
+/* =========================================================
+   6. Tabs, hash links, lazy loading, scheduler
+   ========================================================= */
+const TABS = ['mountain', 'webcams', 'travel', 'village'];
+const OLD = {lifts:['mountain','liftsTitle'], cams:['webcams'], snow:['mountain','snow'], weather:['mountain','forecast'], forecast:['mountain','forecast'], trains:['travel'],  coop:['village']};
+let current = 'mountain';
+const opened = {};
+function setTab(name, section, fromHash) {
+  let sub = null;
+  if (name === 'travel-home') { name = 'travel'; sub = 'home'; }
+  if (!TABS.includes(name)) name = 'mountain';
+  current = name;
+  TABS.forEach(t => {
+    const on = t === name;
+    $('#t-' + t).setAttribute('aria-selected', String(on)); $('#t-' + t).tabIndex = on ? 0 : -1;
+    $('#p-' + t).hidden = !on;
+  });
+  if (name === 'travel') setSeg(sub || (fromHash ? 'local' : seg), true);
+  if (!fromHash) history.replaceState(null, '', '#' + (name === 'travel' && seg === 'home' ? 'travel-home' : name));
+  // lazy: first open of a tab loads its data
+  if (name === 'webcams' && !opened.webcams) { opened.webcams = 1; renderCams(); }
+  if (name === 'travel') { opened.travel = 1; loadTrains(); if (seg === 'home') loadDrive(); }
+  if (section) requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({block:'start'}));
+  else if (!fromHash || location.hash) { const top = $('.top').offsetHeight; if (window.scrollY > top) window.scrollTo({top}); }
+}
+$('.tabrow').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+$('.tabrow').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const i = (TABS.indexOf(current) + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length;
+  setTab(TABS[i]); $('#t-' + TABS[i]).focus();
+});
+function fromHash() {
+  const h = location.hash.slice(1);
+  if (OLD[h]) setTab(OLD[h][0], OLD[h][1], true);
+  else setTab(h || 'mountain', null, true);
+}
+window.addEventListener('hashchange', fromHash);
+
+// One scheduler: jobs run only while the page is visible, and only when due.
+const JOBS = [
+  {k:'report', every: 10 * 60000, run: () => loadReport(true)},
+  {k:'weather', every: 30 * 60000, run: () => loadWeather(true)},
+  {k:'chipTrain', every: 3 * 60000, run: loadChipTrain, when: () => current !== 'travel' || seg !== 'local'},
+  {k:'trains', every: 60000, run: loadTrains, when: () => current === 'travel'},
+  {k:'cams', every: 5 * 60000, run: renderCams, when: () => current === 'webcams'},
+];
+function tick() {
+  if (document.hidden) return;
+  renderCoop(); renderChips();
+  for (const j of JOBS) if ((!j.when || j.when()) && Date.now() - (fresh[j.k] || 0) >= j.every) { fresh[j.k] = Date.now(); j.run(); }
+}
+setInterval(tick, 30000);
+document.addEventListener('visibilitychange', tick);
+$('#refresh').addEventListener('click', () => {
+  loadReport(true); loadWeather(true); loadChipTrain(); renderCoop();
+  if (current === 'travel') loadTrains(); if (current === 'webcams') renderCams(); renderHero();
+});
+
+$('#today').textContent = new Date().toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', timeZone: TZ});
+fromHash(); renderCoop(); loadReport(); loadWeather(); renderHero();
+if (current !== 'travel') loadChipTrain();
+}
