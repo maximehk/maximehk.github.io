@@ -9,13 +9,14 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 
 <header class="band top">
   <div class="wrap hero">
     <div class="hero-text">
+      <nav class="places" aria-label="Places"><a href="../klosters/" aria-current="page">Klosters</a><a href="../davos/">Davos</a></nav>
       <div class="line1">
         <h1>Klosters <span id="today"></span></h1>
         <div class="tools">
@@ -175,6 +176,7 @@
 
 <script src="i18n.js?v=18b"></script>
 <script src="extras.js?v=2" data-post="001PST_001125566"></script>
+<script>document.querySelector('.places').addEventListener('click', e => { const a = e.target.closest('a'); if (a && !a.hasAttribute('aria-current')) a.href = a.getAttribute('href').split('#')[0] + location.hash; });</script>
 <script src="app.js?v=21"></script>
 </body>
 </html>
