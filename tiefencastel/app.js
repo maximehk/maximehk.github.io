@@ -284,9 +284,10 @@ $('#liftOthers').addEventListener('toggle', () => {
 }, true);
 
 async function loadReport(force) {
+  const ok = c => c && c.d && (c.d.lenz || c.d.sav);
   const cached = store.get('report', 5 * 60000);
-  if (cached && !force) { fresh.report = cached.t; renderReport(cached.d); $('#updated').textContent = hhmm(cached.t); return; }
-  const old = store.get('report')?.d || {};
+  if (ok(cached) && !force) { fresh.report = cached.t; renderReport(cached.d); $('#updated').textContent = hhmm(cached.t); return; }
+  const prev = store.get('report'), old = ok(prev) ? prev.d : {};
   const [lz, sv, sf] = await Promise.allSettled([fetchLenz(), fetchSav(), fetchSlf()]);
   const rep = {lenz: lz.status === 'fulfilled' ? lz.value : old.lenz, sav: sv.status === 'fulfilled' ? sv.value : old.sav, slf: sf.status === 'fulfilled' ? sf.value : old.slf};
   if (!rep.lenz && !rep.sav) {
