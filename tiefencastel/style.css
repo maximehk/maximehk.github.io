@@ -326,3 +326,9 @@ h3 small .srcl{margin-left:8px}
 .sosn li:not(.big)>a{background:transparent;color:var(--red);border:2px solid var(--red);font-size:18px;min-height:44px}
 .sosn span{font-size:14px}
 .chips button{max-width:100%;white-space:normal;text-align:left}
+/* tabs: icon over a short label on phones, side by side on wider screens */
+.tabrow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;max-width:960px}
+.tabrow button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;padding:6px 2px 4px;font:600 12px/1.15 Inter,sans-serif;min-width:0}
+.tabrow button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabrow .ti{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media(min-width:700px){.tabrow button{flex-direction:row;gap:8px;font-size:15px;min-height:52px}.tabrow .ti{width:20px;height:20px}}
