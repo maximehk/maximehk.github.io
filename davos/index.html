@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Davos today</title>
+<meta name="claude:search" content="A live dashboard for a ski stay in Davos in English, German and French, with a short summary on top and six tabs: mountain (which lifts and runs are open on Parsenn, Jakobshorn, Rinerhorn, Schatzalp and Pischa, snow, avalanche danger, live ski maps, emergency numbers), weather measured by MeteoSwiss in Davos and on Weissfluhjoch with charts, webcams with 360° panoramas, travel (next trains between Davos Dorf, Davos Platz and Klosters, and trips to a home station you set yourself), the Davos events calendar, and shop and post office hours. Bright snowy layout with red accents, like a ski resort info screen.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=18">
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap hero">
+    <div class="hero-text">
+      <div class="line1">
+        <h1>Davos <span id="today"></span></h1>
+        <div class="tools">
+          <div class="langs" role="group" aria-label="Language" data-i18n-attr="aria-label">
+            <button type="button" data-lang="en" lang="en" aria-pressed="false">EN</button><button type="button" data-lang="de" lang="de" aria-pressed="false">DE</button><button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+          </div>
+          <button class="upd" id="refresh" type="button" title="Refresh everything now" data-i18n-attr="title"><span data-i18n>updated</span> <span id="updated">…</span></button>
+        </div>
+      </div>
+      <p class="lede" id="summary">Loading the live lift report…</p>
+      <div class="chips" id="chips"></div>
+      <p class="soslink"><a href="#sos"><b>SOS</b> 144 · 1414</a></p>
+    </div>
+    <figure class="hero-cam">
+      <img id="heroImg" alt="Live view from the Jakobshorn summit above Davos" data-i18n-attr="alt">
+      <figcaption><span data-i18n>Jakobshorn, live</span> · <span id="heroTime"></span></figcaption>
+    </figure>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Sections" data-i18n-attr="aria-label">
+  <div class="wrap tabrow">
+    <button role="tab" id="t-mountain" aria-controls="p-mountain" data-tab="mountain" type="button" data-i18n>Mountain</button>
+    <button role="tab" id="t-weather" aria-controls="p-weather" data-tab="weather" type="button" data-i18n>Weather</button>
+    <button role="tab" id="t-webcams" aria-controls="p-webcams" data-tab="webcams" type="button" data-i18n>Webcams</button>
+    <button role="tab" id="t-travel" aria-controls="p-travel" data-tab="travel" type="button" data-i18n>Travel</button>
+    <button role="tab" id="t-events" aria-controls="p-events" data-tab="events" type="button" data-i18n>Events</button>
+    <button role="tab" id="t-village" aria-controls="p-village" data-tab="village" type="button" data-i18n>Village</button>
+  </div>
+</nav>
+
+<main>
+<!-- MOUNTAIN -->
+<section class="panel" id="p-mountain" role="tabpanel" aria-labelledby="t-mountain">
+  <div class="band"><div class="wrap">
+    <h2 id="liftsTitle">Lifts</h2>
+    <p class="tt"><a class="srcl" data-src="lifts" target="_blank" rel="noopener"><span data-i18n>Official lift status</span> ↗</a> <a class="srcl" data-src="hours" target="_blank" rel="noopener"><span data-i18n>Operating hours</span> ↗</a> <a class="srcl" href="#skimaps"><span data-i18n>Live ski maps</span> ↓</a></p>
+    <div class="lifts" id="liftList"><p class="muted" data-i18n>Loading…</p></div>
+    <div class="others" id="liftOthers"></div>
+  </div></div>
+  <div class="band sosband"><div class="wrap" id="sos"></div></div>
+  <div class="band alt" id="snow"><div class="wrap">
+    <h2 data-i18n>Snow &amp; avalanches</h2>
+    <div class="aval" id="aval"></div>
+    <h3 class="sub"><span data-i18n>Measured now</span> <small><a class="srcl" data-src="report" target="_blank" rel="noopener"><span data-i18n>Snow report</span> ↗</a></small></h3>
+    <div class="stns" id="stations"><p class="muted" data-i18n>Loading…</p></div>
+    <details class="more" id="moreStations" hidden><summary data-i18n>More stations</summary><div class="stns" id="stations2"></div></details>
+  </div></div>
+  <div class="band" id="skimaps"><div class="wrap">
+    <h2 data-i18n>Live ski maps</h2>
+    <p class="note" data-i18n>Open lifts and runs drawn live on the piste map, from the operator's own map system. Loaded only when you tap.</p>
+    <div class="maps2">
+      
+      <div class="skimap"><h3>Jakobshorn · Rinerhorn · Pischa</h3><button class="btn" type="button" data-skimap="https://www.siscontrol.ch/d001/sismap/davos-sued/2" data-title="Jakobshorn · Rinerhorn · Pischa" data-i18n>Show live map</button> <a class="srcl" href="https://www.siscontrol.ch/d001/sismap/davos-sued/2" target="_blank" rel="noopener"><span data-i18n>Full screen</span> ↗</a><div class="smframe"></div></div>
+      <div class="skimap"><h3>Parsenn · Gotschna · Madrisa</h3><button class="btn" type="button" data-skimap="https://www.siscontrol.ch/d001/sismap/davos-nord/2" data-title="Parsenn · Madrisa" data-i18n>Show live map</button> <a class="srcl" href="https://www.siscontrol.ch/d001/sismap/davos-nord/2" target="_blank" rel="noopener"><span data-i18n>Full screen</span> ↗</a><div class="smframe"></div></div>
+    </div>
+    <p class="tt"><a class="srcl" data-src="map" target="_blank" rel="noopener"><span data-i18n>Davos Klosters Mountains slope map page</span> ↗</a></p>
+  </div></div>
+  <div class="band alt" id="sledge"><div class="wrap">
+    <div class="grid2" id="extras"></div>
+    <details class="src"><summary data-i18n>Sources</summary><p id="srcMountain"></p></details>
+  </div></div>
+</section>
+
+<!-- WEATHER -->
+<section class="panel" id="p-weather" role="tabpanel" aria-labelledby="t-weather" hidden>
+  <div class="band" id="meteo"><div class="wrap">
+    <h2 data-i18n>Weather: Weissfluhjoch and Davos</h2>
+    <p class="tt"><a class="srcl" data-src="wfj" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss measurements</span> ↗</a> <a class="srcl" data-src="meteo" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss Davos</span> ↗</a> <a class="srcl" data-src="dav" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss station Davos</span> ↗</a></p>
+    <div class="mgrid" id="meteoBox"><p class="muted" data-i18n>Loading…</p></div>
+    <p class="note" data-i18n>Weissfluhjoch and Davos are both measured by MeteoSwiss every 10 minutes. Solid line: measured, dashed: MeteoSwiss ICON-CH1 model forecast.</p>
+  </div></div>
+  <div class="band alt" id="forecast"><div class="wrap">
+    <h2 data-i18n>Forecast: village and peaks</h2>
+    <p class="tt"><a class="srcl" data-src="meteo" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss Davos</span> ↗</a></p>
+    <div class="stns" id="wx"><p class="muted" data-i18n>Loading…</p></div>
+    <p class="note" data-i18n>Model forecast, not measurements. Gusts of 50 km/h or more are red: that's when lifts start to close.</p>
+  </div></div>
+</section>
+
+<!-- WEBCAMS -->
+<section class="panel" id="p-webcams" role="tabpanel" aria-labelledby="t-webcams" hidden>
+  <div class="band"><div class="wrap">
+    <div class="cams" id="camList"></div>
+    <details class="src"><summary data-i18n>Sources</summary><p data-i18n>Stills © Davos Klosters Mountains, refreshed every 5 minutes while this tab is open. “Play 360°” loads the feratel live panorama.</p></details>
+  </div></div>
+</section>
+
+<!-- TRAVEL -->
+<section class="panel" id="p-travel" role="tabpanel" aria-labelledby="t-travel" hidden>
+  <div class="band"><div class="wrap">
+    <div class="seg" role="group" aria-label="Which trips" data-i18n-attr="aria-label">
+      <button type="button" id="seg-local" data-seg="local" aria-pressed="true" data-i18n>Local</button>
+      <button type="button" id="seg-home" data-seg="home" aria-pressed="false">Home</button>
+    </div>
+    <div id="s-local">
+      <div class="routes" id="localTrains"></div>
+      <p class="note" data-i18n>Trains only. Between Davos Dorf and Davos Platz the local buses run every few minutes too. Tap a train for platforms.</p>
+    </div>
+    <div id="s-home" hidden>
+      <form class="homeset" id="homeForm" autocomplete="off">
+        <label for="homeQ" data-i18n>Your home station</label>
+        <p class="note" data-i18n>Saved only in this browser, never on the site.</p>
+        <input id="homeQ" type="search" placeholder="Start typing a station name" data-i18n-attr="placeholder" enterkeyhint="search">
+        <ul class="hits" id="homeHits"></ul>
+      </form>
+      <div id="homeTrips" hidden>
+        <p class="homeline"><span data-i18n>Home:</span> <b id="homeName"></b> <button class="linkbtn" type="button" id="homeChange" data-i18n>Change</button> <button class="linkbtn" type="button" id="homeForget" data-i18n>Forget</button></p>
+        <div class="routes two" id="longTrains"></div>
+        <p class="note" data-i18n>Tap a train to see each leg, platforms and changes.</p>
+        <h3 class="car-h" data-i18n>By car</h3>
+        <div id="driveLines"></div>
+        <div class="btns" id="carBtns"></div>
+        <div class="maps" id="mapBox"></div>
+      </div>
+    </div>
+    <details class="src"><summary data-i18n>Sources</summary><p data-i18n>Trains live from the Swiss public transport API (transport.opendata.ch), delays included, refreshed every minute while this tab is open. Car: Google Maps, loaded only when you tap.</p></details>
+  </div></div>
+</section>
+
+<!-- VILLAGE -->
+<!-- EVENTS -->
+<section class="panel" id="p-events" role="tabpanel" aria-labelledby="t-events" hidden>
+  <div class="band"><div class="wrap">
+    <h2 data-i18n>What's on in Davos</h2>
+    <p class="tt"><a class="srcl" data-src="events" target="_blank" rel="noopener"><span data-i18n>All events (Davos Klosters)</span> ↗</a></p>
+    <p class="note" id="evLangNote" hidden data-i18n>Event titles and descriptions are in English: the Davos Klosters calendar has no French version.</p>
+    <div class="days evf" id="evFilter" role="group" aria-label="Filter" data-i18n-attr="aria-label"></div>
+    <div class="days" id="evDays" role="group" aria-label="Day" data-i18n-attr="aria-label"></div>
+    <div id="evList"><p class="muted" data-i18n>Loading…</p></div>
+    <details class="src"><summary data-i18n>Sources</summary><p data-i18n>The Davos Klosters tourism calendar, filtered to Davos and its villages (Clavadel, Frauenkirch, Glaris, Monstein, Wiesen, Sertig). Events on the Davos mountains are tagged. Refreshed every hour.</p></details>
+  </div></div>
+</section>
+
+<section class="panel" id="p-village" role="tabpanel" aria-labelledby="t-village" hidden>
+  <div class="band"><div class="wrap grid2">
+    <div class="shops" id="shops"></div>
+    <div class="card">
+      <h3 data-i18n>Handy</h3>
+      <ul class="links">
+        <li><a data-src="report" data-i18n>Full lift &amp; piste report</a></li>
+        <li><a data-src="slf" data-i18n>Avalanche bulletin (SLF)</a></li>
+        <li><a href="https://www.sbb.ch" data-i18n>SBB timetable</a></li>
+        <li><a href="https://www.davos.ch/en/information/guest-information/tourist-office" data-i18n>Tourist office Davos</a> · Talstrasse 41 · <a href="tel:+41814152121">+41 81 415 21 21</a></li>
+      </ul>
+    </div>
+  </div></div>
+  <div class="band alt" id="posts"><div class="wrap">
+    <h2 data-i18n>Post offices</h2>
+    <div class="shops grid2" id="post"><p class="muted" data-i18n>Loading…</p></div>
+  </div></div>
+</section>
+</main>
+
+<dialog id="evModal" class="modal" aria-labelledby="evTitle"><div class="mtop"><button type="button" class="linkbtn" data-close data-i18n>Close</button></div><div id="evBody"></div></dialog>
+
+<footer class="band foot"><div class="wrap" data-i18n>Static page; live data is fetched by your browser.</div></footer>
+
+<script src="i18n.js?v=18"></script>
+<script src="extras.js?v=2" data-post="001PST_001125469,001PST_0014968"></script>
+<script src="app.js?v=19"></script>
+</body>
+</html>
