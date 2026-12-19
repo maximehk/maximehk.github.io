@@ -155,3 +155,23 @@ fr: {
   'Static page; live data is fetched by your browser.': 'Page statique ; les données en direct sont chargées par votre navigateur.',
 },
 };
+Object.assign(window.I18N.de, {'Post offices': 'Poststellen'}); Object.assign(window.I18N.fr, {'Post offices': 'Offices de poste'});
+if (window.I18N.pl) Object.assign(window.I18N.pl, {'Post offices': 'Poczta'}); if (window.I18N.ro) Object.assign(window.I18N.ro, {'Post offices': 'Oficii poștale'});
+// Countdown variants: beyond 6 h the pages show a day and time instead of "in N h". Derived from the existing translations.
+(() => {
+  const STRIP = [["Last ride down {t} · in {d}", "Last ride down {t}"], ["Opens tomorrow at {t} (today's hours) · in {d}", "Opens tomorrow at {t} (today's hours)"],
+    ["Opens tomorrow at {t} · in {d}", "Opens tomorrow at {t}"], ["Open now · closes {t} · in {d}", "Open now · closes {t}"],
+    ["{a} are closed for today. First ride up tomorrow {t}, in {d}.", "{a} are closed for today. First ride up tomorrow {t}."],
+    ["Rothorn opens tomorrow at {t}, in {d}.", "Rothorn opens tomorrow at {t}."], ["First FlemX up from Flims tomorrow at {t}, in {d}.", "First FlemX up from Flims tomorrow at {t}."],
+    ["{s} till {t} ({d})", "{s} till {t}"]];
+  const NEW = {de: {'First ride up at {t}': 'Erste Bergfahrt um {t}', 'Last ride up at {t}': 'Letzte Bergfahrt um {t}'},
+    fr: {'First ride up at {t}': 'Première montée à {t}', 'Last ride up at {t}': 'Dernière montée à {t}'},
+    pl: {'First ride up at {t}': 'Pierwszy wjazd o {t}', 'Last ride up at {t}': 'Ostatni wjazd o {t}'},
+    ro: {'First ride up at {t}': 'Prima urcare la {t}', 'Last ride up at {t}': 'Ultima urcare la {t}'}};
+  for (const l of Object.keys(window.I18N || {})) {
+    const d = window.I18N[l];
+    for (const [o, n] of STRIP) if (d[o] && !d[n]) d[n] = d[o].replace(/(\s·\s|,\s)[^\s·,]+\s\{d\}/, '').replace(/\s\(\{d\}\)/, '');
+    const o = d['Shops closed · {s} opens in {d}']; if (o && !d['Shops closed · {s} opens {w}']) d['Shops closed · {s} opens {w}'] = o.replace(/\S+\s\{d\}/, '{w}');
+    Object.assign(d, Object.fromEntries(Object.entries(NEW[l] || {}).filter(([k]) => !d[k])));
+  }
+})();

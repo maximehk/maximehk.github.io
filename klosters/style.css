@@ -312,3 +312,13 @@ h3 small .srcl{margin-left:8px}
 .hours12 small.gust{color:var(--red)}
 .tabrow{grid-template-columns:repeat(5,minmax(0,1fr));max-width:760px}
 @media(max-width:420px){.tabrow button{font-size:13px;padding:0 2px}}
+/* emergency numbers + post offices */
+.soslink{margin:10px 0 0}.soslink a{display:inline-flex;gap:8px;align-items:center;min-height:36px;padding:4px 14px;border-radius:99px;background:var(--red);color:#fff;text-decoration:none;font-size:14px}
+.sosband{background:light-dark(#fff1f2,#2a1114)}
+#sos h2{color:var(--red);margin-top:0}
+.sosn{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px 18px}
+.sosn li{display:flex;gap:12px;align-items:center;min-width:0}
+.sosn li>a{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:72px;min-height:48px;padding:0 12px;border-radius:12px;background:var(--red);color:#fff;text-decoration:none;font:700 22px/1 Archivo,Inter,sans-serif}
+.sosn li:not(.big)>a{background:transparent;color:var(--red);border:2px solid var(--red);font-size:18px;min-height:44px}
+.sosn span{font-size:14px}
+.chips button{max-width:100%;white-space:normal;text-align:left}

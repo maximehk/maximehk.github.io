@@ -102,6 +102,12 @@ const MAIN = [
 ];
 
 const inTxt = m => m < 60 ? `${m} min` : fmtDur(m);
+
+const SOON = 360; // beyond 6 h, show a day and time instead of a countdown
+const fmm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const atTime = m => { const d = Date.now() + m * 60000; return `${dayWord(d)} ${hhmm(d)}`; };
+const inSfx = m => m <= SOON ? ' · ' + t('in {d}', {d:inTxt(m)}) : '';
+const inShort = m => m > SOON ? dayWord(Date.now() + m * 60000) : inTxt(m);
 function liftNow(item, upper, now, L) {
   if (!item) return {cls:'off', pill:t('No data'), msg:t('Not in today’s report'), open:false};
   if (item.status !== 'OPEN') return {cls:'off', pill:t('Closed'), msg: clean(item.remarks || item.additionalStatusName || '').name || t('Closed today'), open:false};
@@ -109,10 +115,10 @@ function liftNow(item, upper, now, L) {
   const partial = upper && upper.status !== 'OPEN';
   if (a == null || b == null) return {cls:'run', pill: partial ? t('Lower section only') : t('Open'), msg:'', open:true, partial};
   const first = item.operatingHours.split('-')[0].trim(), down = toMin(L && L.down);
-  if (now.min < a) return {cls:'soon', pill:t('Opens {t}', {t:first}), msg:t('First ride up in {d}', {d:inTxt(a - now.min)}), open:true, partial};
-  if (now.min < b) return {cls: partial ? 'down' : 'run', pill: partial ? t('Lower section only') : t('Running'), msg:t('Last ride up in {d}', {d:inTxt(b - now.min)}), open:true, partial, running:true, closingSoon: b - now.min <= 90, left: inTxt(b - now.min)};
-  if (down != null && now.min < down) return {cls:'down', pill:t('Uphill over'), msg:t('Last ride down {t} · in {d}', {t:L.down, d:inTxt(down - now.min)}), open:true, partial};
-  return {cls:'down', pill:t('Closed for today'), msg:t("Opens tomorrow at {t} (today's hours) · in {d}", {t:first, d:inTxt(1440 - now.min + a)}), open:true, partial, shut:true, wait: inTxt(1440 - now.min + a)};
+  if (now.min < a) return {cls:'soon', pill:t('Opens {t}', {t:first}), msg:(a - now.min > SOON ? t('First ride up at {t}', {t:fmm(a)}) : t('First ride up in {d}', {d:inTxt(a - now.min)})), open:true, partial};
+  if (now.min < b) return {cls: partial ? 'down' : 'run', pill: partial ? t('Lower section only') : t('Running'), msg:(b - now.min > SOON ? t('Last ride up at {t}', {t:fmm(b)}) : t('Last ride up in {d}', {d:inTxt(b - now.min)})), open:true, partial, running:true, closingSoon: b - now.min <= 90, left: inTxt(b - now.min)};
+  if (down != null && now.min < down) return {cls:'down', pill:t('Uphill over'), msg:(t('Last ride down {t}', {t:L.down}) + inSfx(down - now.min)), open:true, partial};
+  return {cls:'down', pill:t('Closed for today'), msg:(t("Opens tomorrow at {t} (today's hours)", {t:first}) + inSfx(1440 - now.min + a)), open:true, partial, shut:true, wait: inTxt(1440 - now.min + a)};
 }
 const dot = st => `<i class="dot ${st === 'OPEN' ? 'on' : ''}"></i>`;
 const stLabel = st => st === 'OPEN' ? t('open') : t('closed');
@@ -187,7 +193,7 @@ function renderReportInner(rep) {
   else sum = home.map(c => `${c.L.short}: ${c.s.pill.toLowerCase()}${c.s.open && c.lastUp && c.s.cls !== 'down' ? ' ' + t('(last up {t})', {t:c.lastUp}) : ''}`).join(' · ') + '.';
   if (homeSoon.length && !homeRun.length) sum = t('{a} open at {t}.', {a:names2(homeSoon), t:homeSoon[0].first}) + ' ' + sum;
   const shut = home.filter(c => c.s.shut);
-  if (shut.length === home.length) sum = t('{a} are closed for today. First ride up tomorrow {t}, in {d}.', {a:names2(home), t:shut[0].first, d:shut[0].s.wait});
+  if (shut.length === home.length) sum = t('{a} are closed for today. First ride up tomorrow {t}.', {a:names2(home), t:shut[0].first});
   const late = home.find(c => c.s.closingSoon);
   if (late) sum += ' ' + t('{a}: last ride up in {d}.', {a:late.L.short, d:late.s.left});
   $('#summary').textContent = sum;
@@ -519,7 +525,7 @@ function connRow(c, long) {
   const meta = [long ? (c.transfers ? t(c.transfers === 1 ? '{n} change' : '{n} changes', {n:c.transfers}) + (via.length ? ' (' + via.join(', ') + ')' : '') : t('direct')) : ''].filter(Boolean).join(' · ');
   return `<details class="conn"><summary>
     <div class="t">${esc(hhmm(dep))}${late > 0 ? `<span class="late">+${late}</span>` : ''}</div>
-    <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || t('Train'))}</b> <span class="in">${esc(t('in {d}', {d:inTxt(inMin)}))}</span><br><small>${c.from.platform ? esc(t('pl. {p}', {p:c.from.platform})) + ' → ' : ''}${esc(t('arr. {t}', {t:hhmm(c.to.arrival)}))}${meta ? ' · ' + esc(meta) : ''}</small></div>
+    <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || t('Train'))}</b> <span class="in">${esc(inMin > SOON ? dayWord(depTime(c)) : t('in {d}', {d:inTxt(inMin)}))}</span><br><small>${c.from.platform ? esc(t('pl. {p}', {p:c.from.platform})) + ' → ' : ''}${esc(t('arr. {t}', {t:hhmm(c.to.arrival)}))}${meta ? ' · ' + esc(meta) : ''}</small></div>
     <div class="d">${d != null ? fmtDur(d) : ''}</div></summary>
     <ol class="legs">${legs(c)}</ol><p class="tt legsrc">${srcLink(timetableUrl(c.from.station.name, c.to.station.name, c.from.departure), t('Full timetable (search.ch)'))}</p></details>`;
 }
@@ -533,7 +539,7 @@ async function renderRoutes(box, list, want, long) {
       body.className = 'body';
       body.innerHTML = cs.length ? cs.map(c => connRow(c, long)).join('') : `<p class="muted">${esc(t('No trains found.'))}</p>`;
       if (openIdx >= 0 && body.querySelectorAll('details.conn')[openIdx]) body.querySelectorAll('details.conn')[openIdx].open = true;
-      if (f === 'dorf' && to === 'platz' && cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inTxt(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); }
+      if (f === 'dorf' && to === 'platz' && cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inShort(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); }
     } catch (e) {
       body.className = 'body muted';
       body.innerHTML = `${esc(t('Timetable not reachable right now.'))} <a href="https://www.sbb.ch/${lang}">${esc(t('Open SBB'))}</a>`;
@@ -542,7 +548,7 @@ async function renderRoutes(box, list, want, long) {
   mark('trains');
 }
 async function loadChipTrain() {
-  try { const cs = await connections('dorf', 'platz', 1); if (cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inTxt(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); } } catch (e) {}
+  try { const cs = await connections('dorf', 'platz', 1); if (cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inShort(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); } } catch (e) {}
 }
 let seg = 'local';
 function loadTrains() {
@@ -655,7 +661,7 @@ function shopState(sh) { // from static data
 }
 function shopCard(sh, st, rows, note) {
   return `<div class="card shop"><h3>${esc(sh.title)}</h3>
-    <p class="open ${st.open ? 'yes' : 'no'}">${st.open ? esc(t('Open now · closes {t} · in {d}', {t:st.close, d:inTxt(st.left)})) : esc(t('Closed')) + (st.next ? ' · ' + esc(st.next) : '') + (st.wait != null ? ' · ' + esc(t('in {d}', {d:inTxt(st.wait)})) : '')}</p>
+    <p class="open ${st.open ? 'yes' : 'no'}">${st.open ? esc(t('Open now · closes {t}', {t:st.close}) + inSfx(st.left)) : esc(t('Closed')) + (st.next ? ' · ' + esc(st.next) : '') + (st.wait != null ? esc(inSfx(st.wait)) : '')}</p>
     <p class="addr">${esc(t(sh.addr))}</p>
     <ul class="hours">${rows}</ul>
     <p class="note">${esc(note)} ${srcLink(sh.url, t('Official hours'))} ${srcLink('https://maps.google.com/maps?cid=' + sh.cid + '&hl=' + lang, 'Google Maps')}</p></div>`;
@@ -689,7 +695,7 @@ async function renderShops() {
   $('#shops').innerHTML = out.map(o => shopCard(o.sh, o.st, o.rows, o.note)).join('');
   const open = out.filter(o => o.st.open);
   const soonest = out.filter(o => !o.st.open && o.st.wait != null).sort((a, b) => a.st.wait - b.st.wait)[0];
-  chip('coop', open.length ? open.map(o => t('{s} till {t} ({d})', {s:o.sh.name, t:o.st.close, d:inTxt(o.st.left)})).join(', ') : soonest ? t('Shops closed · {s} opens in {d}', {s:soonest.sh.name, d:inTxt(soonest.st.wait)}) : t('Shops closed'), open.length ? '' : 'warn');
+  chip('coop', open.length ? open.map(o => (o.st.left > SOON ? t('{s} till {t}', {s:o.sh.name, t:o.st.close}) : t('{s} till {t} ({d})', {s:o.sh.name, t:o.st.close, d:inTxt(o.st.left)}))).join(', ') : soonest ? (soonest.st.wait > SOON ? t('Shops closed · {s} opens {w}', {s:soonest.sh.name, w:atTime(soonest.st.wait)}) : t('Shops closed · {s} opens in {d}', {s:soonest.sh.name, d:inTxt(soonest.st.wait)})) : t('Shops closed'), open.length ? '' : 'warn');
 }
 const renderCoop = renderShops;
 
@@ -697,7 +703,7 @@ const renderCoop = renderShops;
    6. Tabs, hash links, lazy loading, scheduler
    ========================================================= */
 const TABS = ['mountain', 'weather', 'webcams', 'travel', 'village'];
-const OLD = {skimaps:['mountain','skimaps'], lifts:['mountain','liftsTitle'], cams:['webcams'], snow:['mountain','snow'], forecast:['weather','forecast'], meteo:['weather','meteo'], trains:['travel'],  coop:['village']};
+const OLD = {sos:['mountain','sos'], post:['village','posts'], skimaps:['mountain','skimaps'], lifts:['mountain','liftsTitle'], cams:['webcams'], snow:['mountain','snow'], forecast:['weather','forecast'], meteo:['weather','meteo'], trains:['travel'],  coop:['village']};
 let current = 'mountain';
 const opened = {};
 function setTab(name, section, fromHash) {
@@ -742,6 +748,7 @@ const JOBS = [
 ];
 function tick() {
   if (document.hidden) return;
+  window.EXTRAS && window.EXTRAS.tick();
   renderCoop(); if (lastRep) renderReport(lastRep); renderChips();
   for (const j of JOBS) if ((!j.when || j.when()) && Date.now() - (fresh[j.k] || 0) >= j.every) { fresh[j.k] = Date.now(); j.run(); }
 }
@@ -760,6 +767,7 @@ function applyStatic() {
   $$('[data-src]').forEach(el => { el.href = SRC[el.dataset.src]; });
   $$('.langs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   $('#today').textContent = new Date().toLocaleDateString(LOC(), {weekday:'short', day:'numeric', month:'short', timeZone: TZ});
+  window.EXTRAS && window.EXTRAS.render(lang);
 }
 function setLang(l) {
   if (!LANGS.includes(l) || l === lang) return;
