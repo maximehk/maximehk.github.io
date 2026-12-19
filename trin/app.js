@@ -39,7 +39,7 @@ const hhmm = d => new Date(d).toLocaleTimeString('de-CH', {hour:'2-digit', minut
 const stamp = () => hhmm(Date.now());
 const dayWord = d => { const z = zDate(d); if (z === zurichNow().date) return t('today'); return z === zDate(Date.now() + 86400000) ? t('tomorrow') : new Date(d).toLocaleDateString(LOC(), {weekday:'short', timeZone: TZ}); };
 // this page shares its origin (and so localStorage) with /klosters/: prefix every cache key
-const P = 'tf:';
+const P = 'trin:';
 const store = {
   get(k, maxMs) { try { const c = JSON.parse(localStorage.getItem(P + k) || 'null'); return c && (maxMs == null || Date.now() - c.t < maxMs) ? c : null; } catch (e) { return null; } },
   set(k, d) { try { localStorage.setItem(P + k, JSON.stringify({t: Date.now(), d})); } catch (e) {} },
