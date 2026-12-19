@@ -6,6 +6,17 @@ const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s || '').toLowerCase().replace(/[–—]/g, '-');
 
+/* ---------- language: EN / DE / FR, remembered in this browser ---------- */
+const LANGS = ['en', 'de', 'fr'];
+let lang = (() => {
+  try { const q = new URLSearchParams(location.search).get('lang'); if (LANGS.includes(q)) return q; const s = localStorage.getItem('lang'); if (LANGS.includes(s)) return s; } catch (e) {}
+  const n = (navigator.language || 'en').slice(0, 2).toLowerCase(); return LANGS.includes(n) ? n : 'en';
+})();
+const LOC = () => ({en:'en-GB', de:'de-CH', fr:'fr-CH'})[lang];
+function t(k, v = {}) { const d = window.I18N && window.I18N[lang]; const str = (lang !== 'en' && d && d[k]) || k; return str.replace(/\{(\w+)\}/g, (m, x) => v[x] != null ? v[x] : m); }
+const COMPASS = {en:['N','NE','E','SE','S','SW','W','NW'], de:['N','NO','O','SO','S','SW','W','NW'], fr:['N','NE','E','SE','S','SO','O','NO']};
+const compass = deg => deg == null || isNaN(deg) ? '' : COMPASS[lang][Math.round(((+deg % 360) + 360) % 360 / 45) % 8];
+
 // Optional Google browser key (restrict to referrers maximehk.github.io/* and madrisa.maxhk.ch/*,
 // APIs "Places API (New)" + "Routes API" only). Empty = Coop shows regular hours, car = map on tap only.
 const GOOGLE_KEY = '';
@@ -20,7 +31,7 @@ const toMin = hm => { const m = /(\d{1,2}):(\d{2})/.exec(hm || ''); return m ? (
 const fmtDur = m => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
 const hhmm = d => new Date(d).toLocaleTimeString('de-CH', {hour:'2-digit', minute:'2-digit', timeZone: TZ});
 const stamp = () => hhmm(Date.now());
-const dayWord = d => { const t = zDate(d); if (t === zurichNow().date) return 'today'; return t === zDate(Date.now() + 86400000) ? 'tomorrow' : new Date(d).toLocaleDateString('en-GB', {weekday:'short', timeZone: TZ}); };
+const dayWord = d => { const z = zDate(d); if (z === zurichNow().date) return t('today'); return z === zDate(Date.now() + 86400000) ? t('tomorrow') : new Date(d).toLocaleDateString(LOC(), {weekday:'short', timeZone: TZ}); };
 const store = {
   get(k, maxMs) { try { const c = JSON.parse(localStorage.getItem(k) || 'null'); return c && (maxMs == null || Date.now() - c.t < maxMs) ? c : null; } catch (e) { return null; } },
   set(k, d) { try { localStorage.setItem(k, JSON.stringify({t: Date.now(), d})); } catch (e) {} },
@@ -34,13 +45,21 @@ function clean(t) {
 
 /* ---------- authoritative sources ---------- */
 const DKM = 'https://www.davosklostersmountains.ch/en/mountains/winter/live-info/current-operating-infos';
-const SRC = {
-  hours: DKM + '?active=operationTimes', lifts: DKM + '?active=facilities', slopes: DKM + '?active=slopes', map: DKM + '?active=maps',
-  mapNord: 'https://www.siscontrol.ch/d001/sismap/davos-nord/2', mapSued: 'https://www.siscontrol.ch/d001/sismap/davos-sued/2',
-  report: 'https://www.davos.ch/en/discover/mountains-in-davos-klosters/winter-sports-report/lifts-and-piste-report',
-  slf: 'https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/', meteo: 'https://www.meteoswiss.admin.ch/local-forecasts/klosters/7250.html',
-  cams: 'https://www.davosklostersmountains.ch/en/mountains/winter/live-info/webcams',
+const DKM_DE = 'https://www.davosklostersmountains.ch/de/mountains/winter/live-info/aktuelle-betriebsinfos';
+const SRCS = {
+  en: {base: DKM, cams: 'https://www.davosklostersmountains.ch/en/mountains/winter/live-info/webcams',
+       report: 'https://www.davos.ch/en/discover/mountains-in-davos-klosters/winter-sports-report/lifts-and-piste-report',
+       slf: 'https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/', meteo: 'https://www.meteoswiss.admin.ch/local-forecasts/klosters/7250.html'},
+  de: {base: DKM_DE, cams: 'https://www.davosklostersmountains.ch/de/mountains/winter/live-info/webcams',
+       report: 'https://www.davos.ch/entdecken/berge-in-davos-klosters/wintersportbericht/anlagen-und-pistenbericht',
+       slf: 'https://www.slf.ch/de/lawinenbulletin-und-schneesituation/', meteo: 'https://www.meteoschweiz.admin.ch/lokalprognose/klosters/7250.html'},
+  fr: {slf: 'https://www.slf.ch/fr/bulletin-davalanches-et-situation-nivologique/', meteo: 'https://www.meteosuisse.admin.ch/previsions-locales/klosters/7250.html'},
 };
+const SRC = {mapNord: 'https://www.siscontrol.ch/d001/sismap/davos-nord/2', mapSued: 'https://www.siscontrol.ch/d001/sismap/davos-sued/2',
+  wfj: 'https://www.meteoswiss.admin.ch/services-and-publications/applications/measurement-values-and-measuring-networks.html#param=messnetz-automatisch&station=WFJ'};
+const srcOf = k => (SRCS[lang] && SRCS[lang][k]) || SRCS.en[k];
+['hours','lifts','slopes','map'].forEach((k, i) => Object.defineProperty(SRC, k, {get: () => srcOf('base') + ['?active=operationTimes','?active=facilities','?active=slopes','?active=maps'][i]}));
+['report','slf','meteo','cams'].forEach(k => Object.defineProperty(SRC, k, {get: () => srcOf(k)}));
 const srcLink = (url, label = 'Source') => `<a class="srcl" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
 const timetableUrl = (from, to, d) => { const p = new Intl.DateTimeFormat('de-CH', {timeZone: TZ, day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(d)).reduce((o, x) => (o[x.type] = x.value, o), {});
   return `https://search.ch/fahrplan/?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${p.day}.${p.month}.${p.year}&time=${p.hour}:${p.minute}`; };
@@ -54,12 +73,12 @@ const STALE = 15 * 60000;
 const CHIPS = {};
 const CHIP_ORDER = ['aval', 'wind', 'snow', 'train', 'coop'];
 const CHIP_GO = {aval:'mountain/snow', wind:'mountain/forecast', snow:'mountain/forecast', train:'travel', coop:'village'};
-const CHIP_SRC = {aval:'report', wind:'report', snow:'weather', train:'chipTrain', coop:''};
+const CHIP_SRC = {aval:'report', wind:'meteo', snow:'weather', train:'chipTrain', coop:''};
 function chip(key, text, tone = '') { CHIPS[key] = text ? {text, tone} : null; renderChips(); }
 function renderChips() {
   $('#chips').innerHTML = CHIP_ORDER.filter(k => CHIPS[k]).map(k => {
     const c = CHIPS[k], src = CHIP_SRC[k], old = src && fresh[src] && Date.now() - fresh[src] > STALE;
-    return `<button type="button" class="${esc(c.tone)}${old ? ' stale' : ''}" data-go="${CHIP_GO[k]}">${esc(c.text)}${old ? ' · old' : ''}</button>`;
+    return `<button type="button" class="${esc(c.tone)}${old ? ' stale' : ''}" data-go="${CHIP_GO[k]}">${esc(c.text)}${old ? ' ' + esc(t('· old')) : ''}</button>`;
   }).join('');
 }
 $('#chips').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { const [t, sec] = b.dataset.go.split('/'); setTab(t, sec); } });
@@ -71,48 +90,49 @@ const REPORT = 'https://api.davos.ch/en/discover/mountains-in-davos-klosters/win
 const MAIN = [
   {name:'Gotschnabahn', grp:'Parsenn Klosters', home:true, short:'Gotschna',
    m:t => t.includes('klosters') && t.includes('gotschnaboden') && !t.includes('gotschnagrat'), s2:t => t.includes('gotschnagrat'),
-   down:'16:22', downNote:'from Gotschnagrat · 16:30 from Gotschnaboden',
+   down:'16:22', downFrom:'Gotschnagrat', down2:['16:30','Gotschnaboden'],
    valley:{groups:['Parsenn Klosters','Parsenn Davos'], re:/klosters|serneus|küblis/i}},
   {name:'Madrisabahn', grp:'Madrisa', home:true, short:'Madrisa',
-   m:t => t.includes('saaseralp'), down:'17:00', downNote:'from Saaseralp',
+   m:t => t.includes('saaseralp'), down:'17:00', downFrom:'Saaseralp',
    valley:{groups:['Madrisa'], re:/klosters|saas|schlappin|valley/i}},
-  {name:'Parsennbahn', grp:'Parsenn Davos', m:t => t.includes('höhenweg') && t.includes('davos'), s2:t => t.includes('höhenweg') && t.includes('weissfluhjoch'), down:'16:50', downNote:'from Weissfluhjoch'},
-  {name:'Jakobshorn', grp:'Jakobshorn', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('ischalp') && t.includes('davos'), s2:t => t.includes('jschalp') && t.includes('jakobshorn'), down:'16:37', downNote:'from the summit'},
-  {name:'Rinerhorn', grp:'Rinerhorn', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('jatzmeder'), down:'16:45', downNote:'from the top'},
-  {name:'Pischa', grp:'Pischa', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('pischa'), down:'16:30', downNote:'from the top'},
+  {name:'Parsennbahn', grp:'Parsenn Davos', m:t => t.includes('höhenweg') && t.includes('davos'), s2:t => t.includes('höhenweg') && t.includes('weissfluhjoch'), down:'16:50', downFrom:'Weissfluhjoch'},
+  {name:'Jakobshorn', grp:'Jakobshorn', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('ischalp') && t.includes('davos'), s2:t => t.includes('jschalp') && t.includes('jakobshorn'), down:'16:37', downFrom:'the summit'},
+  {name:'Rinerhorn', grp:'Rinerhorn', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('jatzmeder'), down:'16:45', downFrom:'the top'},
+  {name:'Pischa', grp:'Pischa', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('pischa'), down:'16:30', downFrom:'the top'},
 ];
 
 const inTxt = m => m < 60 ? `${m} min` : fmtDur(m);
 function liftNow(item, upper, now, L) {
-  if (!item) return {cls:'off', pill:'No data', msg:'Not in today’s report', open:false};
-  if (item.status !== 'OPEN') return {cls:'off', pill:'Closed', msg: clean(item.remarks || item.additionalStatusName || '').name || 'Closed today', open:false};
+  if (!item) return {cls:'off', pill:t('No data'), msg:t('Not in today’s report'), open:false};
+  if (item.status !== 'OPEN') return {cls:'off', pill:t('Closed'), msg: clean(item.remarks || item.additionalStatusName || '').name || t('Closed today'), open:false};
   const [a, b] = String(item.operatingHours || '').split('-').map(toMin);
   const partial = upper && upper.status !== 'OPEN';
-  if (a == null || b == null) return {cls:'run', pill: partial ? 'Lower section only' : 'Open', msg:'', open:true, partial};
+  if (a == null || b == null) return {cls:'run', pill: partial ? t('Lower section only') : t('Open'), msg:'', open:true, partial};
   const first = item.operatingHours.split('-')[0].trim(), down = toMin(L && L.down);
-  if (now.min < a) return {cls:'soon', pill:'Opens ' + first, msg:`First ride up in ${inTxt(a - now.min)}`, open:true, partial};
-  if (now.min < b) return {cls: partial ? 'down' : 'run', pill: partial ? 'Lower section only' : 'Running', msg:`Last ride up in ${inTxt(b - now.min)}`, open:true, partial, running:true, closingSoon: b - now.min <= 90};
-  if (down != null && now.min < down) return {cls:'down', pill:'Uphill over', msg:`Last ride down ${L.down} · in ${inTxt(down - now.min)}`, open:true, partial};
-  return {cls:'down', pill:'Closed for today', msg:`Opens tomorrow at ${first} (today's hours) · in ${inTxt(1440 - now.min + a)}`, open:true, partial};
+  if (now.min < a) return {cls:'soon', pill:t('Opens {t}', {t:first}), msg:t('First ride up in {d}', {d:inTxt(a - now.min)}), open:true, partial};
+  if (now.min < b) return {cls: partial ? 'down' : 'run', pill: partial ? t('Lower section only') : t('Running'), msg:t('Last ride up in {d}', {d:inTxt(b - now.min)}), open:true, partial, running:true, closingSoon: b - now.min <= 90, left: inTxt(b - now.min)};
+  if (down != null && now.min < down) return {cls:'down', pill:t('Uphill over'), msg:t('Last ride down {t} · in {d}', {t:L.down, d:inTxt(down - now.min)}), open:true, partial};
+  return {cls:'down', pill:t('Closed for today'), msg:t("Opens tomorrow at {t} (today's hours) · in {d}", {t:first, d:inTxt(1440 - now.min + a)}), open:true, partial, shut:true, wait: inTxt(1440 - now.min + a)};
 }
 const dot = st => `<i class="dot ${st === 'OPEN' ? 'on' : ''}"></i>`;
-const stLabel = st => st === 'OPEN' ? 'open' : 'closed';
+const stLabel = st => st === 'OPEN' ? t('open') : t('closed');
+const downNote = L => t('from {p}', {p:t(L.downFrom)}) + (L.down2 ? ` · ${L.down2[0]} ${t('from {p}', {p:L.down2[1]})}` : '');
 
 function cardBody({L, s, li, sl, item, upper, first, lastUp, valley}) {
   const open = items => items.filter(i => i.status === 'OPEN').length;
   return `${s.msg ? `<p class="msg">${esc(s.msg)}</p>` : ''}
     ${s.open ? `
     <div class="times">
-      <div>First up<strong>${esc(first || '–')}</strong></div>
-      <div>Last up<strong>${esc(lastUp || '–')}</strong></div>
-      <div>Last down<strong>${esc(L.down)}<sup>*</sup></strong></div>
+      <div>${esc(t('First up'))}<strong>${esc(first || '–')}</strong></div>
+      <div>${esc(t('Last up'))}<strong>${esc(lastUp || '–')}</strong></div>
+      <div>${esc(t('Last down'))}<strong>${esc(L.down)}<sup>*</sup></strong></div>
     </div>
-    <p class="tt">* ${esc(L.downNote)}, published timetable · ${srcLink(SRC.hours, 'Official hours')}</p>
-    ${upper ? `<p class="secs"><span>${dot(item.status)}Lower section ${stLabel(item.status)}</span><span>${dot(upper.status)}Upper section ${stLabel(upper.status)}${upper.operatingHours ? ' · ' + esc(upper.operatingHours) : ''}</span></p>` : ''}
-    ${L.home ? `<div class="counts"><span><b>${open(li)}</b>/${li.length} lifts</span>${sl.length ? `<span><b>${open(sl)}</b>/${sl.length} runs open</span>` : ''}</div>` : ''}
-    ${valley.length ? `<p class="vh">Runs down to the valley · ${open(valley)} of ${valley.length} open ${srcLink(L.map || SRC.mapNord, 'Live ski map')}</p><ul class="valley">${valley.map(v => { const c = clean(v.title); return `<li>${dot(v.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(v.status)}</small></li>`; }).join('')}</ul>` : ''}
+    <p class="tt">* ${esc(downNote(L))}, ${esc(t('published timetable'))} · ${srcLink(SRC.hours, t('Official hours'))}</p>
+    ${upper ? `<p class="secs"><span>${dot(item.status)}${esc(t('Lower section {s}', {s:stLabel(item.status)}))}</span><span>${dot(upper.status)}${esc(t('Upper section {s}', {s:stLabel(upper.status)}))}${upper.operatingHours ? ' · ' + esc(upper.operatingHours) : ''}</span></p>` : ''}
+    ${L.home ? `<div class="counts"><span><b>${open(li)}</b>/${li.length} ${esc(t('lifts'))}</span>${sl.length ? `<span><b>${open(sl)}</b>/${sl.length} ${esc(t('runs open'))}</span>` : ''}</div>` : ''}
+    ${valley.length ? `<p class="vh">${esc(t('Runs down to the valley · {n} of {m} open', {n:open(valley), m:valley.length}))} ${srcLink(L.map || SRC.mapNord, t('Live ski map'))}</p><ul class="valley">${valley.map(v => { const c = clean(v.title); return `<li>${dot(v.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(v.status)}</small></li>`; }).join('')}</ul>` : ''}
     ` : ''}
-    ${li.length ? `<details><summary>All lifts${sl.length ? ' and runs' : ''}</summary><p class="tt">${srcLink(SRC.lifts, 'Lifts')} ${srcLink(SRC.slopes, 'Slopes')} ${srcLink(L.map || SRC.mapNord, 'Live ski map')}</p>
+    ${li.length ? `<details><summary>${esc(sl.length ? t('All lifts and runs') : t('All lifts'))}</summary><p class="tt">${srcLink(SRC.lifts, t('Lifts'))} ${srcLink(SRC.slopes, t('Slopes'))} ${srcLink(L.map || SRC.mapNord, t('Live ski map'))}</p>
       <ul class="all">${li.map(i => `<li>${dot(i.status)}<span>${esc(clean(i.title).name)}</span><small>${esc(i.operatingHours || stLabel(i.status))}</small></li>`).join('')}</ul>
       ${sl.length ? `<ul class="all">${sl.map(i => { const c = clean(i.title); return `<li>${dot(i.status)}<span>${esc(c.name)}</span><small>${esc([i.colorName, c.extra].filter(Boolean).join(' · '))}</small></li>`; }).join('')}</ul>` : ''}
     </details>` : ''}`;
@@ -158,17 +178,18 @@ function renderReportInner(rep) {
     </details>`).join('');
 
   const openM = cards.filter(c => c.s.open);
-  $('#liftsTitle').textContent = `${openM.length} of ${cards.length} mountains open today`;
+  $('#liftsTitle').textContent = t('{n} of {m} mountains open today', {n:openM.length, m:cards.length});
   const home = cards.filter(c => c.L.home);
   const homeRun = home.filter(c => c.s.running), homeSoon = home.filter(c => c.s.cls === 'soon');
   let sum;
-  if (homeRun.length === home.length) sum = `${home.map(c => c.L.short).join(' and ')} are running (last up ${home.map(c => c.lastUp).join(' / ')}).`;
-  else sum = home.map(c => `${c.L.short}: ${c.s.pill.toLowerCase()}${c.s.open && c.lastUp && c.s.cls !== 'down' ? ` (last up ${c.lastUp})` : ''}`).join(' · ') + '.';
-  if (homeSoon.length && !homeRun.length) sum = `${homeSoon.map(c => c.L.short).join(' and ')} open at ${homeSoon[0].first}. ` + sum;
-  const shut = home.filter(c => c.s.pill === 'Closed for today');
-  if (shut.length === home.length) sum = `${home.map(c => c.L.short).join(' and ')} are closed for today. First ride up tomorrow ${shut[0].first}, ${shut[0].s.msg.split('· ')[1] || ''}.`;
+  const names2 = list => list.map(c => c.L.short).join(t(' and '));
+  if (homeRun.length === home.length) sum = t('{a} are running (last up {t}).', {a:names2(home), t:home.map(c => c.lastUp).join(' / ')});
+  else sum = home.map(c => `${c.L.short}: ${c.s.pill.toLowerCase()}${c.s.open && c.lastUp && c.s.cls !== 'down' ? ' ' + t('(last up {t})', {t:c.lastUp}) : ''}`).join(' · ') + '.';
+  if (homeSoon.length && !homeRun.length) sum = t('{a} open at {t}.', {a:names2(homeSoon), t:homeSoon[0].first}) + ' ' + sum;
+  const shut = home.filter(c => c.s.shut);
+  if (shut.length === home.length) sum = t('{a} are closed for today. First ride up tomorrow {t}, in {d}.', {a:names2(home), t:shut[0].first, d:shut[0].s.wait});
   const late = home.find(c => c.s.closingSoon);
-  if (late) sum += ` ${late.L.short}: ${late.s.msg.toLowerCase()}.`;
+  if (late) sum += ' ' + t('{a}: last ride up in {d}.', {a:late.L.short, d:late.s.left});
   $('#summary').textContent = sum;
 
   // avalanche, merged
@@ -182,13 +203,16 @@ function renderReportInner(rep) {
     if (g) g.regions.push(b.regionName); else groups.push({key, b, pr, regions: [b.regionName]});
   }
   const names = r => r.includes('Northern Prättigau') && r.includes('Southern Prättigau') ? ['Prättigau', ...r.filter(x => !/Prättigau/.test(x))] : r;
+  const LEVEL = ['', 'Low', 'Moderate', 'Considerable', 'High', 'Very high'];
+  const PROB = {persistent_weak_layers:'Persistent weak layers', wind_slab:'Wind slab', new_snow:'New snow', wet_snow:'Wet snow', gliding_snow:'Gliding snow'};
+  const elev = e => !e ? '' : e.key === 'above' && e.lower ? t('above {m} m', {m:e.lower}) : e.key === 'below' && e.upper ? t('below {m} m', {m:e.upper}) : (e.label || '');
   $('#aval').innerHTML = groups.length ? groups.map(({b, pr, regions}) => {
     const d = b.danger || {};
     return `<div class="av lv${+d.level || 0}"><div class="lvl">${esc(d.level)}${esc(d.sign || '')}</div>
-      <div><strong>${esc(d.label || '')} · ${esc(names(regions).join(', '))}</strong>
-      <small>${pr ? esc(`${pr.typeLabel}, ${pr.elevation?.label || ''}${pr.aspects?.length ? ', facing ' + pr.aspects.join(' ') : ''}`) : 'No particular problem listed'}<br>valid until ${esc(dayWord(b.validTo))} ${esc(hhmm(b.validTo))}</small></div></div>`;
-  }).join('') + `<p class="tt">${srcLink(SRC.slf, 'SLF avalanche bulletin')}</p>` : '<p class="muted">No avalanche bulletin in the feed right now.</p>';
-  if (groups.length) { const d = groups[0].b.danger; chip('aval', `Avalanche ${d.level}${d.sign || ''}`, 'lv' + d.level); }
+      <div><strong>${esc(LEVEL[+d.level] ? t(LEVEL[+d.level]) : (d.label || ''))} · ${esc(names(regions).join(', '))}</strong>
+      <small>${pr ? esc(`${PROB[pr.type] ? t(PROB[pr.type]) : pr.typeLabel}, ${elev(pr.elevation)}${pr.aspects?.length ? t(', facing {a}', {a:pr.aspects.map(x => ({en:x, de:x.replace(/E/g, 'O'), fr:x.replace(/W/g, 'O')})[lang]).join(' ')}) : ''}`) : esc(t('No particular problem listed'))}<br>${esc(t('valid until {d} {t}', {d:dayWord(b.validTo), t:hhmm(b.validTo)}))}</small></div></div>`;
+  }).join('') + `<p class="tt">${srcLink(SRC.slf, t('SLF avalanche bulletin'))}</p>` : `<p class="muted">${esc(t('No avalanche bulletin in the feed right now.'))}</p>`;
+  if (groups.length) { const d = groups[0].b.danger; chip('aval', t('Avalanche {l}', {l:`${d.level}${d.sign || ''}`}), 'lv' + d.level); }
 
   // snow stations
   const st = (tab('stations')?.stations || []).slice();
@@ -196,24 +220,24 @@ function renderReportInner(rep) {
   const val = (s, k) => s.values.find(x => x.key === k);
   const stCard = s => {
     const dep = val(s, 'snowDepth'), n24 = val(s, 'freshSnow24h'), n7 = val(s, 'freshSnow7d'), air = val(s, 'airTemperature'), wm = val(s, 'windMean'), wg = val(s, 'windGust'), wd = val(s, 'windDirection');
-    const facts = [n24 || n7 ? `new ${n24 ? n24.display : '–'} (24 h) · ${n7 ? n7.display : '–'} (7 days)` : '', air ? air.display : '',
-      wm ? `wind ${wm.value}${wg ? '/' + wg.value : ''} km/h ${wd ? wd.display : ''}` : ''].filter(Boolean);
-    return `<div class="stn"><div class="sh"><strong>${esc(s.title)}</strong><small>${esc(s.elevationLabel)} · ${esc(s.measuredAtLabel ? s.measuredAtLabel.split(' ')[1] : '')}${s.isOutdated ? ' (old)' : ''}</small></div>
+    const facts = [n24 || n7 ? t('new {a} (24 h) · {b} (7 days)', {a:n24 ? n24.display : '–', b:n7 ? n7.display : '–'}) : '', air ? air.display : '',
+      wm ? t('wind {v} km/h {d}', {v:`${wm.value}${wg ? '/' + wg.value : ''}`, d: wd ? compass(wd.value) : ''}) : ''].filter(Boolean);
+    return `<div class="stn"><div class="sh"><strong>${esc(s.title)}</strong><small>${esc(s.elevationLabel)} · ${esc(s.measuredAtLabel ? s.measuredAtLabel.split(' ')[1] : '')}${s.isOutdated ? ' ' + esc(t('(old)')) : ''}</small></div>
       <div class="sd">${esc(dep ? dep.display : '–')}</div><div class="sf${wg && wg.value >= 50 ? ' gust' : ''}">${facts.map(esc).join('<br>')}</div></div>`;
   };
   const m1 = main.map(n => st.find(s => s.title === n)).filter(Boolean), m2 = st.filter(s => !main.includes(s.title));
-  $('#stations').innerHTML = m1.map(stCard).join('') || '<p class="muted">No station data.</p>';
+  $('#stations').innerHTML = m1.map(stCard).join('') || `<p class="muted">${esc(t('No station data.'))}</p>`;
   $('#stations2').innerHTML = m2.map(stCard).join('');
   $('#moreStations').hidden = !m2.length;
   const wf = st.find(s => s.title === 'Weissfluhjoch');
-  if (wf) { const a = val(wf, 'airTemperature'), g = val(wf, 'windGust'); chip('wind', `Weissfluhjoch ${a ? a.display.replace(' °C', '°') : ''}${g ? ', gusts ' + g.value : ''}`, g && g.value >= 50 ? 'warn' : ''); }
+  if (wf && !meteoObsNow) { const a = val(wf, 'airTemperature'), g = val(wf, 'windGust'); chip('wind', t('Weissfluhjoch {t}, gusts {g}', {t: a ? a.display.replace(' °C', '°') : '', g: g ? g.value : '–'}), g && g.value >= 50 ? 'warn' : ''); }
 
   // sledging, cross-country
   const tob = grp(tab('tobogganing') || [], 'Klosters'), xc = grp(tab('crossCountry') || [], 'Klosters');
   $('#extras').innerHTML = `
-    <div class="card"><h3>Sledge runs, Klosters · ${open(tob)} of ${tob.length} open</h3><p class="tt">${srcLink(SRC.report + '#tobogganing', 'Davos Klosters report')}</p><ul class="all">${tob.map(i => { const c = clean(i.title); return `<li>${dot(i.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(i.status)}</small></li>`; }).join('') || '<li>No data</li>'}</ul>
-    <p class="muted xc">Cross-country, Klosters: ${open(xc)} of ${xc.length} trails open.</p></div>`;
-  $('#srcMountain').textContent = `Lifts, runs, sledging and snow stations: Davos Klosters lift & piste report, checked ${hhmm(fresh.report || Date.now())}. Avalanche: SLF. Forecast: Open-Meteo. Last rides down: published timetable.`;
+    <div class="card"><h3>${esc(t('Sledge runs, Klosters · {n} of {m} open', {n:open(tob), m:tob.length}))}</h3><p class="tt">${srcLink(SRC.report, t('Davos Klosters report'))}</p><ul class="all">${tob.map(i => { const c = clean(i.title); return `<li>${dot(i.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(i.status)}</small></li>`; }).join('') || `<li>${esc(t('No data'))}</li>`}</ul>
+    <p class="muted xc">${esc(t('Cross-country, Klosters: {n} of {m} trails open.', {n:open(xc), m:xc.length}))}</p></div>`;
+  $('#srcMountain').textContent = t('Lifts, runs, sledging and snow stations: Davos Klosters lift & piste report, checked {t}. Avalanche: SLF. Forecast: Open-Meteo and MeteoSwiss. Last rides down: published timetable.', {t:hhmm(fresh.report || Date.now())});
 }
 $('#liftOthers').addEventListener('toggle', () => {
   try { localStorage.setItem('openLifts', JSON.stringify($$('#liftOthers details.lrow[open]').map(d => d.dataset.lift))); } catch (e) {}
@@ -234,8 +258,8 @@ async function loadReport(force) {
   } catch (e) {
     const old = store.get('report');
     if (old) { fresh.report = old.t; renderReport(old.d); renderChips(); return; }
-    $('#liftList').innerHTML = `<p class="muted">The live lift report didn't load (${esc(e.message)}). <a href="https://www.davos.ch/en/discover/mountains-in-davos-klosters/winter-sports-report/lifts-and-piste-report">Open it on davos.ch</a>.</p>`;
-    $('#summary').textContent = 'Live lift report unavailable right now.';
+    $('#liftList').innerHTML = `<p class="muted">${esc(t("The live lift report didn't load ({e}).", {e:e.message}))} <a href="${esc(SRC.report)}">${esc(t('Open it on davos.ch'))}</a>.</p>`;
+    $('#summary').textContent = t('Live lift report unavailable right now.');
   }
 }
 
@@ -247,40 +271,42 @@ const FERATEL = id => `https://webtv.feratel.com/webtv/?cam=${id}&t=9&design=v5&
 const cam = (dir, id, size = 'img-lightbox-teaser') => `${dir}/${id}/image-thumb__${id}__${size}/image.jpg`;
 const CAMS = [
   {g:'Around Klosters'},
-  {name:'Weissfluhjoch panorama', alt:'2662 m · 360°', wide:true, src:cam('webcams/Parsenn%20Panorama', 615, 'img-lightbox-teaser-lg'), live:4002},
+  {pan:'Weissfluhjoch', alt:'2662 m · 360°', wide:true, src:cam('webcams/Parsenn%20Panorama', 615, 'img-lightbox-teaser-lg'), live:4002},
   {name:'Gotschna', alt:'seen from Parsenn', src:cam('webcams/Parsenn%20Blick%20Gotschna', 605)},
   {name:'Schifer', alt:'Parsenn, above Klosters', src:cam('webcams/Parsenn%20Blick%20Schifer', 603)},
   {name:'Dorftäli', alt:'Parsenn', src:cam('webcams/Parsenn%20Blick%20Dorft%C3%A4li', 607)},
-  {name:'Madrisa panorama', alt:'Saaseralp · 360°', wide:true, src:cam('webcams/Madrisa%20Panorama', 619, 'img-lightbox-teaser-lg'), live:4007},
+  {pan:'Madrisa', alt:'Saaseralp · 360°', wide:true, src:cam('webcams/Madrisa%20Panorama', 619, 'img-lightbox-teaser-lg'), live:4007},
   {name:'Madrisaland', alt:'middle, 1892 m', src:cam('webcams/Madrsia%20Madrisaland', 623)},
   {name:'Schaffürggli', alt:'top station, 2390 m', src:cam('webcams/Madrisa%20Schaff%C3%BCrggli', 621)},
   {g:'Peaks around'},
-  {name:'Jakobshorn panorama', alt:'2590 m · 360°', wide:true, src:cam('webcams/Jakobshorn%20Panorama', 31, 'img-lightbox-teaser-lg'), live:4003},
+  {pan:'Jakobshorn', alt:'2590 m · 360°', wide:true, src:cam('webcams/Jakobshorn%20Panorama', 31, 'img-lightbox-teaser-lg'), live:4003},
   {name:'Jakobshorn summit', alt:'looking across to Parsenn', src:cam('webcams/Jakobshorn%20Blick%20Gipfel%20Davos', 29)},
   {name:'Jakobshorn', alt:'looking up at the summit', src:cam('Webcams/blick-jakobshorn', 213766)},
-  {name:'Rinerhorn panorama', alt:'2490 m · 360°', wide:true, src:cam('webcams/Rinerhorn%20Panorama', 617, 'img-lightbox-teaser-lg'), live:4310},
+  {pan:'Rinerhorn', alt:'2490 m · 360°', wide:true, src:cam('webcams/Rinerhorn%20Panorama', 617, 'img-lightbox-teaser-lg'), live:4310},
   {name:'Jatzmeder', alt:'Rinerhorn top station', src:cam('webcams/Rinerhorn%20Blick%20Jatzmeder', 609)},
   {name:'Juonli', alt:'Rinerhorn', src:cam('webcams/Rinerhorn%20Blick%20Juonli', 613)},
 ];
 const bust = () => 't=' + Math.floor(Date.now() / 300000);
+const camName = c => c.pan ? t('{p} panorama', {p:c.pan}) : t(c.name);
+const camAlt = c => c.alt.replace(/^(.*?)( · 360°)?$/, (m, a, p) => (/^\d/.test(a) ? a : t(a)) + (p || ''));
 const camFig = (c, q) => `<figure class="cam${c.wide ? ' wide' : ''}">
-    <div class="frame"><a href="${esc(CAM + c.src.replace(/img-lightbox-teaser(-lg)?/, 'lightbox'))}"><img loading="lazy" alt="${esc(c.name)} webcam" src="${esc(CAM + c.src + '?' + q)}"></a></div>
-    <figcaption><span class="cn">${esc(c.name)} <small>${esc(c.alt)}</small></span>${c.live ? `<button class="mini" type="button" data-live="${c.live}">Play 360°</button>` : ''}</figcaption>
+    <div class="frame"><a href="${esc(CAM + c.src.replace(/img-lightbox-teaser(-lg)?/, 'lightbox'))}"><img loading="lazy" alt="${esc(t('{n} webcam', {n:camName(c)}))}" src="${esc(CAM + c.src + '?' + q)}"></a></div>
+    <figcaption><span class="cn">${esc(camName(c))} <small>${esc(camAlt(c))}</small></span>${c.live ? `<button class="mini" type="button" data-live="${c.live}">${esc(t('Play 360°'))}</button>` : ''}</figcaption>
   </figure>`;
 function renderCams() {
   if ($('.frame[data-live]')) return; // don't kill a running 360° player
-  const q = bust(), t = stamp();
+  const q = bust(), now = stamp();
   let html = '', row = [];
   const flush = () => { if (row.length) { html += `<div class="camrow">${row.join('')}</div>`; row = []; } };
   for (const c of CAMS) {
-    if (c.g) { flush(); html += `<h3 class="group">${esc(c.g)} <small>stills loaded ${t} · ${srcLink(SRC.cams, 'Official webcams')}</small></h3>`; }
+    if (c.g) { flush(); html += `<h3 class="group">${esc(t(c.g))} <small>${esc(t('stills loaded {t}', {t:now}))} · ${srcLink(SRC.cams, t('Official webcams'))}</small></h3>`; }
     else if (c.wide) { flush(); html += camFig(c, q); }
     else row.push(camFig(c, q));
   }
   flush();
   $('#camList').innerHTML = html;
   $$('#camList img').forEach(img => img.addEventListener('error', () => {
-    const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = 'Webcam image not available right now.'; img.replaceWith(ph);
+    const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = t('Webcam image not available right now.'); img.replaceWith(ph);
   }, {once:true}));
   mark('cams');
 }
@@ -290,13 +316,13 @@ $('#camList').addEventListener('click', e => {
   if (fr.dataset.live) { delete fr.dataset.live; renderCams(); return; }
   fr.dataset.live = '1';
   fr.innerHTML = `<iframe title="360° live webcam" allow="fullscreen" allowfullscreen src="${esc(FERATEL(b.dataset.live))}"></iframe>`;
-  b.textContent = 'Back to still';
+  b.textContent = t('Back to still');
 });
 const heroWide = matchMedia('(min-width: 900px)');
 function renderHero() { // desktop only; phones skip the image entirely
   if (!heroWide.matches) return;
   $('#heroImg').src = CAM + cam('webcams/Parsenn%20Blick%20Gotschna', 605, 'lightbox') + '?' + bust();
-  $('#heroTime').textContent = 'loaded ' + stamp();
+  $('#heroTime').textContent = t('loaded {t}', {t:stamp()});
 }
 heroWide.addEventListener('change', renderHero);
 
@@ -304,9 +330,9 @@ heroWide.addEventListener('change', renderHero);
 $('#skimaps').addEventListener('click', e => {
   const b = e.target.closest('button[data-skimap]'); if (!b) return;
   const box = b.closest('.skimap').querySelector('.smframe');
-  if (box.firstChild) { box.innerHTML = ''; b.textContent = 'Show live map'; return; }
+  if (box.firstChild) { box.innerHTML = ''; b.dataset.en = 'Show live map'; b.textContent = t('Show live map'); return; }
   box.innerHTML = `<iframe title="${esc(b.dataset.title)} live ski map" src="${esc(b.dataset.skimap)}" allow="fullscreen"></iframe>`;
-  b.textContent = 'Hide map';
+  b.dataset.en = 'Hide map'; b.textContent = t('Hide map');
 });
 
 /* =========================================================
@@ -321,18 +347,19 @@ const SPOTS = [
   {n:'Rinerhorn', lat:46.746, lon:9.874, el:2490},
 ];
 const WMO = {0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Drizzle',53:'Drizzle',55:'Drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm'};
-const snowTxt = v => v >= 1 ? `<b class="snow">${Math.round(v)} cm snow</b>` : v > 0 ? 'a dusting' : 'no snow';
+const snowTxt = v => v >= 1 ? `<b class="snow">${esc(t('{n} cm snow', {n:Math.round(v)}))}</b>` : esc(v > 0 ? t('a dusting') : t('no snow'));
+const wmo = c => WMO[c] ? t(WMO[c]) : '—';
 function renderWeather(d) {
   $('#wx').innerHTML = d.map((w, i) => {
     const s = SPOTS[i], c = w.current, y = w.daily, gust = Math.round(c.wind_gusts_10m);
     return `<div class="stn"><div class="sh"><strong>${esc(s.n)}</strong><small>${s.el} m</small></div>
       <div class="sd">${Math.round(c.temperature_2m)}°</div>
-      <div class="sf">Now: ${esc(WMO[c.weather_code] || '—')}, wind ${Math.round(c.wind_speed_10m)}/<span class="${gust >= 50 ? 'gust' : ''}">${gust}</span> km/h<br>
-        Today: ${Math.round(y.temperature_2m_min[0])}…${Math.round(y.temperature_2m_max[0])}°, ${snowTxt(y.snowfall_sum[0])}, ${Math.round(y.sunshine_duration[0] / 3600)} h sun<br>
-        Tomorrow: ${esc(WMO[y.weather_code[1]] || '—')}, ${Math.round(y.temperature_2m_min[1])}…${Math.round(y.temperature_2m_max[1])}°, ${snowTxt(y.snowfall_sum[1])}</div></div>`;
+      <div class="sf">${esc(t('Now:'))} ${esc(wmo(c.weather_code))}, ${esc(t('wind'))} ${Math.round(c.wind_speed_10m)}/<span class="${gust >= 50 ? 'gust' : ''}">${gust}</span> km/h<br>
+        ${esc(t('Today:'))} ${Math.round(y.temperature_2m_min[0])}…${Math.round(y.temperature_2m_max[0])}°, ${snowTxt(y.snowfall_sum[0])}, ${esc(t('{h} h sun', {h:Math.round(y.sunshine_duration[0] / 3600)}))}<br>
+        ${esc(t('Tomorrow:'))} ${esc(wmo(y.weather_code[1]))}, ${Math.round(y.temperature_2m_min[1])}…${Math.round(y.temperature_2m_max[1])}°, ${snowTxt(y.snowfall_sum[1])}</div></div>`;
   }).join('');
   const wf = d[2];
-  if (wf) { const t1 = wf.daily.snowfall_sum[1]; chip('snow', t1 >= 1 ? `+${Math.round(t1)} cm tomorrow` : 'No snow tomorrow', t1 >= 1 ? 'good' : ''); }
+  if (wf) { const t1 = wf.daily.snowfall_sum[1]; chip('snow', t1 >= 1 ? t('+{n} cm tomorrow', {n:Math.round(t1)}) : t('No snow tomorrow'), t1 >= 1 ? 'good' : ''); }
 }
 async function loadWeather(force) {
   const cached = store.get('weather', 30 * 60000);
@@ -348,7 +375,91 @@ async function loadWeather(force) {
     const r = await fetch(u); if (!r.ok) throw new Error(r.status);
     let d = await r.json(); if (!Array.isArray(d)) d = [d];
     store.set('weather', d); mark('weather'); renderWeather(d);
-  } catch (e) { $('#wx').innerHTML = '<p class="muted">Forecast not reachable right now.</p>'; }
+  } catch (e) { $('#wx').innerHTML = `<p class="muted">${esc(t('Forecast not reachable right now.'))}</p>`; }
+}
+
+/* =========================================================
+   3b. MeteoSwiss: Weissfluhjoch measured (10-min, OGD) + ICON-CH1 model for Weissfluhjoch and Klosters
+   ========================================================= */
+const WFJ_CSV = 'https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/wfj/ogd-smn_wfj_t_now.csv';
+const MSPOTS = [{id:'wfj', n:'Weissfluhjoch', el:2691, lat:46.8333, lon:9.8064}, {id:'klo', n:'Klosters', el:1190, lat:46.869, lon:9.882}];
+let meteoObsNow = null;
+function parseWFJ(text) {
+  const lines = text.trim().split(/\r?\n/), h = lines[0].split(';'), ix = k => h.indexOf(k);
+  const num = v => v === '' || v == null ? null : +v;
+  return lines.slice(1).map(l => l.split(';')).map(c => {
+    const m = /(\d+)\.(\d+)\.(\d+) (\d+):(\d+)/.exec(c[ix('reference_timestamp')] || ''); if (!m) return null;
+    return {t: Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]), temp: num(c[ix('tre200s0')]), wind: num(c[ix('fu3010z0')]), gust: num(c[ix('fu3010z1')]), dir: num(c[ix('dkl010z0')]), snow: num(c[ix('htoauts0')])};
+  }).filter(r => r && r.temp != null);
+}
+async function loadMeteo(force) {
+  const cached = store.get('meteo', 10 * 60000);
+  if (cached && !force) { fresh.meteo = cached.t; renderMeteo(cached.d); return; }
+  try {
+    const u = new URL('https://api.open-meteo.com/v1/forecast');
+    u.search = new URLSearchParams({latitude: MSPOTS.map(s => s.lat).join(','), longitude: MSPOTS.map(s => s.lon).join(','), elevation: MSPOTS.map(s => s.el).join(','),
+      hourly: 'temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code', models: 'meteoswiss_icon_ch1', past_hours: '6', forecast_hours: '13', timeformat: 'unixtime', wind_speed_unit: 'kmh'});
+    const [obsR, modR] = await Promise.allSettled([fetch(WFJ_CSV).then(r => r.ok ? r.text() : Promise.reject(r.status)), fetch(u).then(r => r.ok ? r.json() : Promise.reject(r.status))]);
+    const since = Date.now() - 6.5 * 3600000;
+    const obs = obsR.status === 'fulfilled' ? parseWFJ(obsR.value).filter(r => r.t >= since) : [];
+    let mod = modR.status === 'fulfilled' ? modR.value : null; if (mod && !Array.isArray(mod)) mod = [mod];
+    const model = (mod || []).map(m => m.hourly.time.map((tt, i) => ({t: tt * 1000, temp: m.hourly.temperature_2m[i], wind: m.hourly.wind_speed_10m[i], gust: m.hourly.wind_gusts_10m[i] || null, dir: m.hourly.wind_direction_10m[i], code: m.hourly.weather_code[i]})));
+    if (!obs.length && !model.length) throw new Error('no data');
+    const d = {obs, model}; store.set('meteo', d); mark('meteo'); renderMeteo(d);
+  } catch (e) {
+    const old = store.get('meteo'); if (old) { fresh.meteo = old.t; renderMeteo(old.d); return; }
+    $('#meteoBox').innerHTML = `<p class="muted">${esc(t('Weather data not reachable right now.'))}</p>`;
+  }
+}
+// small SVG chart: x from now-6h to now+12h; measured solid, model dashed
+function chartSVG(series, unit, opts = {}) {
+  const W = 600, H = 150, L = 46, R = 10, T = 14, B = 26, now = Date.now(), x0 = now - 6 * 3600000, x1 = now + 12 * 3600000;
+  const pts = series.flatMap(s => s.pts.filter(p => p.v != null && p.t >= x0 && p.t <= x1));
+  if (!pts.length) return '';
+  let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+  if (opts.zero) lo = Math.min(lo, 0);
+  if (hi - lo < 4) { const m = (hi + lo) / 2; lo = m - 2; hi = m + 2; }
+  const pad = (hi - lo) * 0.12; lo -= opts.zero ? 0 : pad; hi += pad;
+  const X = tt => L + (tt - x0) / (x1 - x0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const path = ps => ps.filter(p => p.v != null && p.t >= x0 && p.t <= x1).map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join('');
+  const ticks = [lo + pad * (opts.zero ? 0 : 1), (lo + hi) / 2, hi - pad].map(v => Math.round(v));
+  const zero = !opts.zero && lo < 0 && hi > 0 ? `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" class="c0"/>` : '';
+  const xt = [[-6, '-6 h'], [0, t('now')], [6, '+6 h'], [12, '+12 h']].map(([h, lab]) => `<text x="${X(now + h * 3600000)}" y="${H - 6}" text-anchor="${h === 12 ? 'end' : h === -6 ? 'start' : 'middle'}">${esc(lab)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(opts.label || '')}">
+    ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="cg"/><text x="${L - 6}" y="${Y(v) + 6}" text-anchor="end">${v}${esc(unit)}</text>`).join('')}
+    ${zero}<line x1="${X(now)}" x2="${X(now)}" y1="${T}" y2="${H - B}" class="cn"/>
+    ${series.map(s => `<path d="${path(s.pts)}" class="${s.cls}"/>`).join('')}${xt}</svg>`;
+}
+function renderMeteo(d) {
+  const now = Date.now();
+  const nearest = arr => arr.reduce((a, b) => Math.abs(b.t - now) < Math.abs(a.t - now) ? b : a, arr[0]);
+  const cards = MSPOTS.map((sp, i) => {
+    const mod = d.model[i] || [], obs = sp.id === 'wfj' ? d.obs : [];
+    const futM = mod.filter(p => p.t >= now - 3600000);
+    const last = obs[obs.length - 1], cur = last || (mod.length ? nearest(mod) : null);
+    if (!cur) return '';
+    const past = obs.length ? obs : mod.filter(p => p.t <= now);
+    const pmin = Math.round(Math.min(...past.map(p => p.temp))), pmax = Math.round(Math.max(...past.map(p => p.temp)));
+    const pg = past.filter(p => p.gust != null).reduce((a, b) => b.gust > (a ? a.gust : -1) ? b : a, null);
+    const fmin = futM.length ? Math.round(Math.min(...futM.map(p => p.temp))) : null, fmax = futM.length ? Math.round(Math.max(...futM.map(p => p.temp))) : null;
+    const fg = futM.length ? Math.round(Math.max(...futM.map(p => p.gust || 0))) : null;
+    const g = cur.gust != null ? Math.round(cur.gust) : null;
+    const tempSeries = [{pts: obs.map(p => ({t: p.t, v: p.temp})), cls: 'lt'}, {pts: mod.map(p => ({t: p.t, v: p.temp})), cls: obs.length ? 'lt dash' : 'lt dash'}];
+    const windSeries = [{pts: obs.map(p => ({t: p.t, v: p.gust})), cls: 'lg'}, {pts: obs.map(p => ({t: p.t, v: p.wind})), cls: 'lw'},
+      {pts: mod.map(p => ({t: p.t, v: p.gust})), cls: 'lg dash'}, {pts: mod.map(p => ({t: p.t, v: p.wind})), cls: 'lw dash'}];
+    return `<div class="mcard">
+      <div class="mh"><div><h3>${esc(sp.n)}</h3><small>${sp.el} m · ${esc(last ? t('measured {t}', {t:hhmm(last.t)}) : t('model now'))}</small></div>
+        <div class="mt">${Math.round(cur.temp * 10) / 10}°</div></div>
+      <p class="mw"><span class="${g != null && g >= 50 ? 'gust' : ''}">${esc(t('wind {w} km/h from {d}', {w:Math.round(cur.wind), d:compass(cur.dir)}))} · ${esc(t('gusts {g} km/h', {g: g ?? '–'}))}</span>${last && last.snow != null ? ' · ' + esc(t('snow depth {s} cm', {s:Math.round(last.snow)})) : ''}</p>
+      <p class="ms">${esc(t('last 6 h'))}: ${esc(t('min {a}° · max {b}°', {a:pmin, b:pmax}))}${pg ? ' · ' + esc(t('peak gust {g} km/h at {t}', {g:Math.round(pg.gust), t:hhmm(pg.t)})) : ''}<br>
+        ${fmin != null ? esc(t('Next 12 h: {a}…{b}°, gusts up to {g} km/h', {a:fmin, b:fmax, g:fg})) : ''}</p>
+      <p class="clab">${esc(t('Temperature'))}</p>${chartSVG(tempSeries, '°', {label: t('Temperature')})}
+      <p class="clab">${esc(t('Wind and gusts'))} <small>km/h</small></p>${chartSVG(windSeries, '', {zero: true, label: t('Wind and gusts')})}
+    </div>`;
+  }).join('');
+  $('#meteoBox').innerHTML = cards;
+  const o = d.obs[d.obs.length - 1];
+  if (o) { meteoObsNow = o; const gg = o.gust != null ? Math.round(o.gust) : '–'; chip('wind', t('Weissfluhjoch {t}, gusts {g}', {t: Math.round(o.temp) + '°', g: gg}), o.gust >= 50 ? 'warn' : ''); }
 }
 
 /* =========================================================
@@ -371,11 +482,11 @@ async function connections(from, to, want) {
 }
 function legs(c) {
   return (c.sections || []).map(s => {
-    if (s.walk || !s.journey) { const w = s.walk && s.walk.duration ? Math.round(s.walk.duration / 60) : null; return `<li class="walk">Walk${w ? ' ' + w + ' min' : ''}${s.arrival?.station?.name ? ' to ' + esc(s.arrival.station.name) : ''}</li>`; }
+    if (s.walk || !s.journey) { const w = s.walk && s.walk.duration ? Math.round(s.walk.duration / 60) : null; return `<li class="walk">${esc(t('Walk'))}${w ? ' ' + w + ' min' : ''}${s.arrival?.station?.name ? ' ' + esc(t('to {x}', {x:s.arrival.station.name})) : ''}</li>`; }
     const d = s.departure, a = s.arrival, late = d.delay ? `<span class="late">+${d.delay}</span>` : '';
-    return `<li><b>${esc(lineName(s.journey))}</b> towards ${esc(s.journey.to || '')}<br>
-      ${esc(hhmm(d.departure))}${late} ${esc(d.station.name)}${d.platform ? ', <b>platform ' + esc(d.platform) + '</b>' : ''}<br>
-      ${esc(hhmm(a.arrival))} ${esc(a.station.name)}${a.platform ? ', platform ' + esc(a.platform) : ''}</li>`;
+    return `<li><b>${esc(lineName(s.journey))}</b> ${esc(t('towards {x}', {x:s.journey.to || ''}))}<br>
+      ${esc(hhmm(d.departure))}${late} ${esc(d.station.name)}${d.platform ? ', <b>' + esc(t('platform {p}', {p:d.platform})) + '</b>' : ''}<br>
+      ${esc(hhmm(a.arrival))} ${esc(a.station.name)}${a.platform ? ', ' + esc(t('platform {p}', {p:a.platform})) : ''}</li>`;
   }).join('');
 }
 function connRow(c, long) {
@@ -385,33 +496,33 @@ function connRow(c, long) {
   const via = js.slice(1).map(s => s.departure?.station?.name).filter(Boolean);
   const inMin = Math.round((depTime(c) - Date.now()) / 60000);
   const d = durMin(c.duration);
-  const meta = [long ? (c.transfers ? `${c.transfers} change${c.transfers === 1 ? '' : 's'}${via.length ? ' (' + via.join(', ') + ')' : ''}` : 'direct') : ''].filter(Boolean).join(' · ');
+  const meta = [long ? (c.transfers ? t(c.transfers === 1 ? '{n} change' : '{n} changes', {n:c.transfers}) + (via.length ? ' (' + via.join(', ') + ')' : '') : t('direct')) : ''].filter(Boolean).join(' · ');
   return `<details class="conn"><summary>
     <div class="t">${esc(hhmm(dep))}${late > 0 ? `<span class="late">+${late}</span>` : ''}</div>
-    <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || 'Train')}</b> <span class="in">in ${esc(inTxt(inMin))}</span><br><small>${c.from.platform ? 'pl. ' + esc(c.from.platform) + ' → ' : ''}arr. ${esc(hhmm(c.to.arrival))}${meta ? ' · ' + esc(meta) : ''}</small></div>
+    <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || t('Train'))}</b> <span class="in">${esc(t('in {d}', {d:inTxt(inMin)}))}</span><br><small>${c.from.platform ? esc(t('pl. {p}', {p:c.from.platform})) + ' → ' : ''}${esc(t('arr. {t}', {t:hhmm(c.to.arrival)}))}${meta ? ' · ' + esc(meta) : ''}</small></div>
     <div class="d">${d != null ? fmtDur(d) : ''}</div></summary>
-    <ol class="legs">${legs(c)}</ol><p class="tt legsrc">${srcLink(timetableUrl(c.from.station.name, c.to.station.name, c.from.departure), 'Full timetable (search.ch)')}</p></details>`;
+    <ol class="legs">${legs(c)}</ol><p class="tt legsrc">${srcLink(timetableUrl(c.from.station.name, c.to.station.name, c.from.departure), t('Full timetable (search.ch)'))}</p></details>`;
 }
 async function renderRoutes(box, list, want, long) {
-  if (!box.children.length) box.innerHTML = list.map(([f, t]) => `<div class="route"><h3>${esc(ST[f][1])} → ${esc(ST[t][1])}</h3><div class="body muted">Loading…</div></div>`).join('');
+  if (!box.children.length) box.innerHTML = list.map(([f, t]) => `<div class="route"><h3>${esc(ST[f][1])} → ${esc(ST[t][1])}</h3><div class="body muted">${esc(t('Loading…'))}</div></div>`).join('');
   await Promise.all(list.map(async ([f, t], i) => {
     const body = box.children[i].querySelector('.body');
     const openIdx = [...body.querySelectorAll('details.conn')].findIndex(d => d.open);
     try {
       const cs = await connections(f, t, want);
       body.className = 'body';
-      body.innerHTML = cs.length ? cs.map(c => connRow(c, long)).join('') : '<p class="muted">No trains found.</p>';
+      body.innerHTML = cs.length ? cs.map(c => connRow(c, long)).join('') : `<p class="muted">${esc(t('No trains found.'))}</p>`;
       if (openIdx >= 0 && body.querySelectorAll('details.conn')[openIdx]) body.querySelectorAll('details.conn')[openIdx].open = true;
-      if (f === 'dorf' && t === 'platz' && cs[0]) { chip('train', `Train Dorf→Platz ${hhmm(cs[0].from.departure)} (${inTxt(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})`); mark('chipTrain'); }
+      if (f === 'dorf' && t === 'platz' && cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inTxt(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); }
     } catch (e) {
       body.className = 'body muted';
-      body.innerHTML = 'Timetable not reachable right now. <a href="https://www.sbb.ch/en">Open SBB</a>';
+      body.innerHTML = `${esc(t('Timetable not reachable right now.'))} <a href="https://www.sbb.ch/${lang}">${esc(t('Open SBB'))}</a>`;
     }
   }));
   mark('trains');
 }
 async function loadChipTrain() {
-  try { const cs = await connections('dorf', 'platz', 1); if (cs[0]) { chip('train', `Train Dorf→Platz ${hhmm(cs[0].from.departure)} (${inTxt(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})`); mark('chipTrain'); } } catch (e) {}
+  try { const cs = await connections('dorf', 'platz', 1); if (cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inTxt(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); } } catch (e) {}
 }
 let seg = 'local';
 function loadTrains() {
@@ -432,8 +543,8 @@ $('#p-travel').addEventListener('click', e => {
   const b = e.target.closest('button[data-map]'); if (!b) return;
   const [o, d] = b.dataset.map.split('|');
   const box = $('#mapBox');
-  box.innerHTML = `<figure><div class="mapph">Loading map…</div><iframe title="Driving ${esc(o)} to ${esc(d)}" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?saddr=${encodeURIComponent(o)}&daddr=${encodeURIComponent(d)}&output=embed"></iframe>
-    <figcaption><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&travelmode=driving">Open ${esc(o)} → ${esc(d)} in Google Maps</a></figcaption></figure>`;
+  box.innerHTML = `<figure><div class="mapph">${esc(t('Loading map…'))}</div><iframe title="${esc(t('Driving {o} to {d}', {o, d}))}" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?saddr=${encodeURIComponent(o)}&daddr=${encodeURIComponent(d)}&hl=${lang}&output=embed"></iframe>
+    <figcaption><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&travelmode=driving">${esc(t('Open {o} → {d} in Google Maps', {o, d}))}</a></figcaption></figure>`;
   box.querySelector('iframe').addEventListener('load', () => box.querySelector('.mapph')?.remove(), {once:true});
 });
 async function loadDrive() {
@@ -450,7 +561,7 @@ async function loadDrive() {
         r = (await res.json()).routes[0]; store.set('drive:' + o, r);
       }
       const m = Math.round(parseInt(r.duration) / 60), base = Math.round(parseInt(r.staticDuration) / 60);
-      el.innerHTML = `${esc(o.split(',')[0])} → ${esc(d.split(',')[0])} by car now: <b>${fmtDur(m)}</b> · ${Math.round(r.distanceMeters / 1000)} km${m - base >= 5 ? ` <span class="late">+${m - base} min traffic</span>` : ''}`;
+      el.innerHTML = `${esc(t('{o} → {d} by car now:', {o:o.split(',')[0], d:d.split(',')[0]}))} <b>${fmtDur(m)}</b> · ${Math.round(r.distanceMeters / 1000)} km${m - base >= 5 ? ` <span class="late">${esc(t('+{n} min traffic', {n:m - base}))}</span>` : ''}`;
     } catch (e) { el.textContent = ''; }
   }
 }
@@ -458,7 +569,7 @@ async function loadDrive() {
 /* ---------- home station: chosen by the viewer, stored only in this browser ---------- */
 let home = (() => { try { const h = JSON.parse(localStorage.getItem('homeStation') || 'null'); return h && h.id && h.name ? h : null; } catch (e) { return null; } })();
 function renderHome() {
-  $('#seg-home').textContent = home ? home.name : 'Home';
+  $('#seg-home').textContent = home ? home.name : t('Home');
   $('#homeForm').hidden = !!home; $('#homeTrips').hidden = !home;
   if (!home) { delete ST.home; return; }
   ST.home = [home.id, home.name];
@@ -467,7 +578,7 @@ function renderHome() {
   $('#mapBox').innerHTML = '';
   const pairs = [['Klosters Platz', home.name], [home.name, 'Klosters Platz']];
   $('#driveLines').innerHTML = pairs.map(([o, d]) => `<p class="drive" data-drive="${esc(o)}, Switzerland|${esc(d)}, Switzerland"></p>`).join('');
-  $('#carBtns').innerHTML = pairs.map(([o, d]) => `<button class="btn" type="button" data-map="${esc(o)}|${esc(d)}">Show drive time ${esc(o.replace(' Platz', ''))} → ${esc(d.replace(' Platz', ''))}</button>`).join('');
+  $('#carBtns').innerHTML = pairs.map(([o, d]) => `<button class="btn" type="button" data-map="${esc(o)}|${esc(d)}">${esc(t('Show drive time {o} → {d}', {o:o.replace(' Platz', ''), d:d.replace(' Platz', '')}))}</button>`).join('');
 }
 function setHome(h) {
   home = h;
@@ -485,13 +596,13 @@ $('#homeQ').addEventListener('input', () => {
     try {
       const r = await fetch('https://transport.opendata.ch/v1/locations?type=station&query=' + encodeURIComponent(q));
       const st = ((await r.json()).stations || []).filter(x => x.id && x.name && (x.icon === 'train' || !x.icon)).slice(0, 6);
-      $('#homeHits').innerHTML = st.length ? st.map(x => `<li><button type="button" data-id="${esc(x.id)}" data-name="${esc(x.name)}">${esc(x.name)}</button></li>`).join('') : '<li class="muted">No train station found.</li>';
-    } catch (e) { $('#homeHits').innerHTML = '<li class="muted">Station search not reachable right now.</li>'; }
+      $('#homeHits').innerHTML = st.length ? st.map(x => `<li><button type="button" data-id="${esc(x.id)}" data-name="${esc(x.name)}">${esc(x.name)}</button></li>`).join('') : `<li class="muted">${esc(t('No train station found.'))}</li>`;
+    } catch (e) { $('#homeHits').innerHTML = `<li class="muted">${esc(t('Station search not reachable right now.'))}</li>`; }
   }, 300);
 });
 $('#homeForm').addEventListener('submit', e => { e.preventDefault(); const b = $('#homeHits button'); if (b) b.click(); });
 $('#homeHits').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) setHome({id: b.dataset.id, name: b.dataset.name}); });
-$('#homeChange').addEventListener('click', () => { const keep = home; setHome(null); $('#homeQ').placeholder = 'Currently ' + keep.name + ' · type a new station'; });
+$('#homeChange').addEventListener('click', () => { const keep = home; setHome(null); $('#homeQ').placeholder = t('Currently {n} · type a new station', {n:keep.name}); });
 $('#homeForget').addEventListener('click', () => setHome(null));
 renderHome();
 
@@ -512,33 +623,34 @@ const SHOPS = [
 const dateOffset = n => zDate(Date.now() + n * 86400000);
 const wdOf = n => new Date(Date.now() + n * 86400000).toLocaleDateString('en-GB', {weekday:'short', timeZone: TZ});
 const hoursOn = (sh, n) => { const d = dateOffset(n); return Object.prototype.hasOwnProperty.call(sh.special, d) ? {h: sh.special[d], sp: true} : {h: sh.week[wdOf(n)], sp: false}; };
-const fmtH = h => h ? `${h[0]}–${h[1]}` : 'closed';
+const fmtH = h => h ? `${h[0]}–${h[1]}` : t('closed');
+const wdLabel = n => new Date(Date.now() + n * 86400000).toLocaleDateString(LOC(), {weekday:'short', timeZone: TZ});
 
 function shopState(sh) { // from static data
-  const now = zurichNow(), t = hoursOn(sh, 0).h;
-  if (t && now.min >= toMin(t[0]) && now.min < toMin(t[1])) return {open:true, close:t[1], left: toMin(t[1]) - now.min};
-  if (t && now.min < toMin(t[0])) return {open:false, next:`opens ${t[0]}`, wait: toMin(t[0]) - now.min};
-  for (let n = 1; n < 8; n++) { const x = hoursOn(sh, n).h; if (x) return {open:false, next:`opens ${n === 1 ? 'tomorrow' : wdOf(n)} ${x[0]}`, wait: n * 1440 - now.min + toMin(x[0])}; }
+  const now = zurichNow(), h = hoursOn(sh, 0).h;
+  if (h && now.min >= toMin(h[0]) && now.min < toMin(h[1])) return {open:true, close:h[1], left: toMin(h[1]) - now.min};
+  if (h && now.min < toMin(h[0])) return {open:false, next:t('opens {t}', {t:h[0]}), wait: toMin(h[0]) - now.min};
+  for (let n = 1; n < 8; n++) { const x = hoursOn(sh, n).h; if (x) return {open:false, next: n === 1 ? t('opens tomorrow {t}', {t:x[0]}) : t('opens {w} {t}', {w:wdLabel(n), t:x[0]}), wait: n * 1440 - now.min + toMin(x[0])}; }
   return {open:false, next:''};
 }
 function shopCard(sh, st, rows, note) {
   return `<div class="card shop"><h3>${esc(sh.title)}</h3>
-    <p class="open ${st.open ? 'yes' : 'no'}">${st.open ? `Open now · closes ${esc(st.close)} · in ${esc(inTxt(st.left))}` : `Closed${st.next ? ' · ' + esc(st.next) : ''}${st.wait != null ? ' · in ' + esc(inTxt(st.wait)) : ''}`}</p>
-    <p class="addr">${esc(sh.addr)}</p>
+    <p class="open ${st.open ? 'yes' : 'no'}">${st.open ? esc(t('Open now · closes {t} · in {d}', {t:st.close, d:inTxt(st.left)})) : esc(t('Closed')) + (st.next ? ' · ' + esc(st.next) : '') + (st.wait != null ? ' · ' + esc(t('in {d}', {d:inTxt(st.wait)})) : '')}</p>
+    <p class="addr">${esc(t(sh.addr))}</p>
     <ul class="hours">${rows}</ul>
-    <p class="note">${esc(note)} ${srcLink(sh.url, 'Official hours')} ${srcLink('https://maps.google.com/maps?cid=' + sh.cid, 'Google Maps')}</p></div>`;
+    <p class="note">${esc(note)} ${srcLink(sh.url, t('Official hours'))} ${srcLink('https://maps.google.com/maps?cid=' + sh.cid + '&hl=' + lang, 'Google Maps')}</p></div>`;
 }
 function staticRows(sh) { // the next 7 days, with holiday exceptions applied
   return Array.from({length: 7}, (_, n) => {
     const {h, sp} = hoursOn(sh, n);
-    const label = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : wdOf(n) + ' ' + new Date(Date.now() + n * 86400000).toLocaleDateString('en-GB', {day:'numeric', month:'short', timeZone: TZ});
+    const label = n === 0 ? t('Today') : n === 1 ? t('Tomorrow') : wdLabel(n) + ' ' + new Date(Date.now() + n * 86400000).toLocaleDateString(LOC(), {day:'numeric', month:'short', timeZone: TZ});
     return `<li class="${n === 0 ? 'today' : ''}${sp ? ' sp' : ''}"><span>${esc(label)}</span><span>${esc(fmtH(h))}${sp ? ' *' : ''}</span></li>`;
   }).join('');
 }
 async function googleShop(sh) {
   let d = store.get('hours:' + sh.id, 6 * 3600000)?.d;
   if (!d) {
-    const r = await fetch(`https://places.googleapis.com/v1/places/${sh.place}?fields=currentOpeningHours&languageCode=en&key=${encodeURIComponent(GOOGLE_KEY)}`);
+    const r = await fetch(`https://places.googleapis.com/v1/places/${sh.place}?fields=currentOpeningHours&languageCode=${lang}&key=${encodeURIComponent(GOOGLE_KEY)}`);
     if (!r.ok) throw new Error(r.status); d = await r.json(); store.set('hours:' + sh.id, d);
   }
   const h = d.currentOpeningHours; if (!h) throw new Error('no hours');
@@ -546,18 +658,18 @@ async function googleShop(sh) {
   const rows = (h.weekdayDescriptions || []).map((line, i) => { const [dd, ...rest] = line.split(': '); return `<li class="${i === ti ? 'today' : ''}"><span>${esc(dd.slice(0, 3))}</span><span>${esc(rest.join(': '))}</span></li>`; }).join('');
   const today = (h.periods || []).filter(p => p.open && p.open.day === (ti + 1) % 7);
   const cur = today.find(p => p.close && now.min >= m(p.open) && now.min < m(p.close)), next = today.find(p => now.min < m(p.open));
-  const st = cur ? {open:true, close:`${two(cur.close.hour)}:${two(cur.close.minute || 0)}`, left: m(cur.close) - now.min} : {open:false, next: next ? `opens ${two(next.open.hour)}:${two(next.open.minute || 0)}` : '', wait: next ? m(next.open) - now.min : null};
-  return {st, rows, note:'Live from Google Maps, holiday hours included.'};
+  const st = cur ? {open:true, close:`${two(cur.close.hour)}:${two(cur.close.minute || 0)}`, left: m(cur.close) - now.min} : {open:false, next: next ? t('opens {t}', {t:`${two(next.open.hour)}:${two(next.open.minute || 0)}`}) : '', wait: next ? m(next.open) - now.min : null};
+  return {st, rows, note:t('Live from Google Maps, holiday hours included.')};
 }
 async function renderShops() {
   const out = await Promise.all(SHOPS.map(async sh => {
     if (GOOGLE_KEY) { try { return {sh, ...(await googleShop(sh))}; } catch (e) {} }
-    return {sh, st: shopState(sh), rows: staticRows(sh), note: '* holiday hours. From the store\'s own website, Dec 2026.'};
+    return {sh, st: shopState(sh), rows: staticRows(sh), note: t("* holiday hours. From the store's own website, Dec 2026.")};
   }));
   $('#shops').innerHTML = out.map(o => shopCard(o.sh, o.st, o.rows, o.note)).join('');
   const open = out.filter(o => o.st.open);
   const soonest = out.filter(o => !o.st.open && o.st.wait != null).sort((a, b) => a.st.wait - b.st.wait)[0];
-  chip('coop', open.length ? open.map(o => `${o.sh.name} till ${o.st.close} (${inTxt(o.st.left)})`).join(', ') : soonest ? `Shops closed · ${soonest.sh.name} opens in ${inTxt(soonest.st.wait)}` : 'Shops closed', open.length ? '' : 'warn');
+  chip('coop', open.length ? open.map(o => t('{s} till {t} ({d})', {s:o.sh.name, t:o.st.close, d:inTxt(o.st.left)})).join(', ') : soonest ? t('Shops closed · {s} opens in {d}', {s:soonest.sh.name, d:inTxt(soonest.st.wait)}) : t('Shops closed'), open.length ? '' : 'warn');
 }
 const renderCoop = renderShops;
 
@@ -603,6 +715,7 @@ window.addEventListener('hashchange', fromHash);
 const JOBS = [
   {k:'report', every: 10 * 60000, run: () => loadReport(true)},
   {k:'weather', every: 30 * 60000, run: () => loadWeather(true)},
+  {k:'meteo', every: 10 * 60000, run: () => loadMeteo(true)},
   {k:'chipTrain', every: 3 * 60000, run: loadChipTrain, when: () => current !== 'travel' || seg !== 'local'},
   {k:'trains', every: 60000, run: loadTrains, when: () => current === 'travel'},
   {k:'cams', every: 5 * 60000, run: renderCams, when: () => current === 'webcams'},
@@ -615,11 +728,33 @@ function tick() {
 setInterval(tick, 30000);
 document.addEventListener('visibilitychange', tick);
 $('#refresh').addEventListener('click', () => {
-  loadReport(true); loadWeather(true); loadChipTrain(); renderCoop();
+  loadReport(true); loadWeather(true); loadMeteo(true); loadChipTrain(); renderCoop();
   if (current === 'travel') loadTrains(); if (current === 'webcams') renderCams(); renderHero();
 });
 
-$('#today').textContent = new Date().toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', timeZone: TZ});
-fromHash(); renderCoop(); loadReport(); loadWeather(); renderHero();
+/* ---------- static text + language switch ---------- */
+function applyStatic() {
+  document.documentElement.lang = lang;
+  $$('[data-i18n]').forEach(el => { if (!el.dataset.en) el.dataset.en = el.textContent.trim(); el.textContent = t(el.dataset.en); });
+  $$('[data-i18n-attr]').forEach(el => el.dataset.i18nAttr.split(',').forEach(a => { const k = 'en' + a.replace(/[^a-z]/gi, ''); if (!el.dataset[k]) el.dataset[k] = el.getAttribute(a) || ''; el.setAttribute(a, t(el.dataset[k])); }));
+  $$('[data-src]').forEach(el => { el.href = SRC[el.dataset.src]; });
+  $$('.langs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  $('#today').textContent = new Date().toLocaleDateString(LOC(), {weekday:'short', day:'numeric', month:'short', timeZone: TZ});
+}
+function setLang(l) {
+  if (!LANGS.includes(l) || l === lang) return;
+  lang = l; try { localStorage.setItem('lang', l); } catch (e) {}
+  applyStatic(); renderHome();
+  if (lastRep) renderReport(lastRep);
+  loadWeather(); loadMeteo(); renderCoop(); renderHero();
+  if (opened.webcams) renderCams();
+  $('#localTrains').innerHTML = ''; $('#longTrains').innerHTML = '';
+  if (current === 'travel') loadTrains(); else loadChipTrain();
+  renderChips();
+}
+$('.langs').addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (b) setLang(b.dataset.lang); });
+
+applyStatic();
+fromHash(); renderCoop(); loadReport(); loadWeather(); loadMeteo(); renderHero();
 if (current !== 'travel') loadChipTrain();
 }
