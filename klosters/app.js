@@ -459,49 +459,69 @@ $('#homeForget').addEventListener('click', () => setHome(null));
 renderHome();
 
 /* =========================================================
-   5. Coop Klosters Platz
+   5. Shops: Coop and Spar. Regular + holiday hours as listed on Google Maps (Dec 2026);
+   with GOOGLE_KEY set, live hours from Google Places (cached 6 h).
    ========================================================= */
-const COOP_PLACE = 'ChIJoeWq0JyohEcRud8altRZim0';
-const COOP = [['Mon','08:00','19:00'],['Tue','08:00','19:00'],['Wed','08:00','19:00'],['Thu','08:00','19:00'],['Fri','08:00','19:00'],['Sat','08:00','19:00'],['Sun','08:00','18:00']];
 const WD = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-const COOP_SPECIAL = {'2026-12-24':['08:00','17:00'], '2026-12-25':null, '2026-12-26':['08:00','18:00'], '2026-12-31':['08:00','18:00'], '2027-01-01':['08:00','18:00']};
 const two = n => String(n).padStart(2, '0');
-function setCoopNow(open, close, nextLabel) {
-  const el = $('#coopNow'), now = zurichNow();
-  if (open != null && now.min >= open && now.min < close) {
-    const t = `${two(Math.floor(close / 60))}:${two(close % 60)}`;
-    el.className = 'open yes'; el.textContent = `Open now · closes ${t}${close - now.min <= 60 ? ` (in ${close - now.min} min)` : ''}`;
-    chip('coop', `Coop till ${t}`);
-  } else { el.className = 'open no'; el.textContent = nextLabel; chip('coop', 'Coop closed', 'warn'); }
+const SHOPS = [
+  {id:'coop', name:'Coop', title:'Coop Klosters Platz', addr:'Bahnhofstrasse 10, by the station', place:'ChIJoeWq0JyohEcRud8altRZim0', cid:'7893220066506497977',
+   week:{Mon:['08:00','19:00'], Tue:['08:00','19:00'], Wed:['08:00','19:00'], Thu:['08:00','19:00'], Fri:['08:00','19:00'], Sat:['08:00','19:00'], Sun:['08:00','18:00']},
+   special:{'2026-12-24':['08:00','17:00'], '2026-12-25':null, '2026-12-26':['08:00','18:00'], '2026-12-31':['08:00','18:00'], '2027-01-01':['08:00','18:00']}},
+  {id:'spar', name:'Spar', title:'Spar Klosters', addr:'Doggilochstrasse 96, a few minutes from the station', place:'ChIJy0PbsSOnhEcRdk0PJhDP0Zs', cid:'11227983014276320630',
+   week:{Mon:['06:30','18:30'], Tue:['06:30','18:30'], Wed:['06:30','18:30'], Thu:['06:30','18:30'], Fri:['06:30','18:30'], Sat:['06:30','17:00'], Sun:null},
+   special:{'2026-12-20':['06:30','17:00'], '2026-12-25':null, '2026-12-26':['06:30','17:00'], '2026-12-27':['06:30','17:00'], '2026-12-31':['06:30','18:00'], '2027-01-01':['06:30','17:00'], '2027-01-02':['06:30','17:00']}},
+];
+const dateOffset = n => zDate(Date.now() + n * 86400000);
+const wdOf = n => new Date(Date.now() + n * 86400000).toLocaleDateString('en-GB', {weekday:'short', timeZone: TZ});
+const hoursOn = (sh, n) => { const d = dateOffset(n); return Object.prototype.hasOwnProperty.call(sh.special, d) ? {h: sh.special[d], sp: true} : {h: sh.week[wdOf(n)], sp: false}; };
+const fmtH = h => h ? `${h[0]}–${h[1]}` : 'closed';
+
+function shopState(sh) { // from static data
+  const now = zurichNow(), t = hoursOn(sh, 0).h;
+  if (t && now.min >= toMin(t[0]) && now.min < toMin(t[1])) return {open:true, close:t[1], left: toMin(t[1]) - now.min};
+  if (t && now.min < toMin(t[0])) return {open:false, next:`opens ${t[0]}`};
+  for (let n = 1; n < 8; n++) { const x = hoursOn(sh, n).h; if (x) return {open:false, next:`opens ${n === 1 ? 'tomorrow' : wdOf(n)} ${x[0]}`}; }
+  return {open:false, next:''};
 }
-function renderCoopStatic() {
-  const now = zurichNow();
-  const sp = Object.prototype.hasOwnProperty.call(COOP_SPECIAL, now.date) ? COOP_SPECIAL[now.date] : undefined;
-  const t = COOP.find(x => x[0] === now.wd);
-  $('#coopHours').innerHTML = COOP.map(([d, o, c]) => `<li class="${d === now.wd ? 'today' : ''}"><span>${d}</span><span>${o}–${c}</span></li>`).join('');
-  const hrs = sp === undefined ? [t[1], t[2]] : sp;
-  if (!hrs) { setCoopNow(null, null, 'Closed today (holiday)'); return; }
-  const o = toMin(hrs[0]), c = toMin(hrs[1]);
-  setCoopNow(o, c, now.min < o ? `Closed · opens ${hrs[0]}` : `Closed · opens tomorrow ${COOP[(WD.indexOf(now.wd) + 1) % 7][1]}`);
+function shopCard(sh, st, rows, note) {
+  return `<div class="card shop"><h3>${esc(sh.title)}</h3>
+    <p class="open ${st.open ? 'yes' : 'no'}">${st.open ? `Open now · closes ${esc(st.close)}${st.left <= 60 ? ` (in ${st.left} min)` : ''}` : `Closed${st.next ? ' · ' + esc(st.next) : ''}`}</p>
+    <p class="addr">${esc(sh.addr)}</p>
+    <ul class="hours">${rows}</ul>
+    <p class="note">${esc(note)} <a href="https://maps.google.com/maps?cid=${sh.cid}">Google Maps</a></p></div>`;
 }
-async function renderCoop() {
-  if (!GOOGLE_KEY) { renderCoopStatic(); return; }
-  try {
-    let d = store.get('coopHours', 6 * 3600000)?.d;
-    if (!d) {
-      const r = await fetch(`https://places.googleapis.com/v1/places/${COOP_PLACE}?fields=currentOpeningHours&languageCode=en&key=${encodeURIComponent(GOOGLE_KEY)}`);
-      if (!r.ok) throw new Error(r.status); d = await r.json(); store.set('coopHours', d);
-    }
-    const h = d.currentOpeningHours; if (!h) throw new Error('no hours');
-    const now = zurichNow(), ti = WD.indexOf(now.wd);
-    $('#coopHours').innerHTML = (h.weekdayDescriptions || []).map((line, i) => { const [dd, ...rest] = line.split(': '); return `<li class="${i === ti ? 'today' : ''}"><span>${esc(dd.slice(0, 3))}</span><span>${esc(rest.join(': '))}</span></li>`; }).join('');
-    const m = p => p.hour * 60 + (p.minute || 0);
-    const today = (h.periods || []).filter(p => p.open && p.open.day === (ti + 1) % 7);
-    const cur = today.find(p => p.close && now.min >= m(p.open) && now.min < m(p.close)), next = today.find(p => now.min < m(p.open));
-    if (cur) setCoopNow(m(cur.open), m(cur.close)); else setCoopNow(null, null, next ? `Closed · opens ${two(next.open.hour)}:${two(next.open.minute || 0)}` : 'Closed for today');
-    $('#coopNote').textContent = 'Live from Google Maps (refreshed every 6 hours), holiday hours included.';
-  } catch (e) { renderCoopStatic(); }
+function staticRows(sh) { // the next 7 days, with holiday exceptions applied
+  return Array.from({length: 7}, (_, n) => {
+    const {h, sp} = hoursOn(sh, n);
+    const label = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : wdOf(n) + ' ' + new Date(Date.now() + n * 86400000).toLocaleDateString('en-GB', {day:'numeric', month:'short', timeZone: TZ});
+    return `<li class="${n === 0 ? 'today' : ''}${sp ? ' sp' : ''}"><span>${esc(label)}</span><span>${esc(fmtH(h))}${sp ? ' *' : ''}</span></li>`;
+  }).join('');
 }
+async function googleShop(sh) {
+  let d = store.get('hours:' + sh.id, 6 * 3600000)?.d;
+  if (!d) {
+    const r = await fetch(`https://places.googleapis.com/v1/places/${sh.place}?fields=currentOpeningHours&languageCode=en&key=${encodeURIComponent(GOOGLE_KEY)}`);
+    if (!r.ok) throw new Error(r.status); d = await r.json(); store.set('hours:' + sh.id, d);
+  }
+  const h = d.currentOpeningHours; if (!h) throw new Error('no hours');
+  const now = zurichNow(), ti = WD.indexOf(now.wd), m = p => p.hour * 60 + (p.minute || 0);
+  const rows = (h.weekdayDescriptions || []).map((line, i) => { const [dd, ...rest] = line.split(': '); return `<li class="${i === ti ? 'today' : ''}"><span>${esc(dd.slice(0, 3))}</span><span>${esc(rest.join(': '))}</span></li>`; }).join('');
+  const today = (h.periods || []).filter(p => p.open && p.open.day === (ti + 1) % 7);
+  const cur = today.find(p => p.close && now.min >= m(p.open) && now.min < m(p.close)), next = today.find(p => now.min < m(p.open));
+  const st = cur ? {open:true, close:`${two(cur.close.hour)}:${two(cur.close.minute || 0)}`, left: m(cur.close) - now.min} : {open:false, next: next ? `opens ${two(next.open.hour)}:${two(next.open.minute || 0)}` : ''};
+  return {st, rows, note:'Live from Google Maps, holiday hours included.'};
+}
+async function renderShops() {
+  const out = await Promise.all(SHOPS.map(async sh => {
+    if (GOOGLE_KEY) { try { return {sh, ...(await googleShop(sh))}; } catch (e) {} }
+    return {sh, st: shopState(sh), rows: staticRows(sh), note: '* holiday hours. Hours as listed on Google Maps.'};
+  }));
+  $('#shops').innerHTML = out.map(o => shopCard(o.sh, o.st, o.rows, o.note)).join('');
+  const open = out.filter(o => o.st.open);
+  chip('coop', open.length ? open.map(o => `${o.sh.name} till ${o.st.close}`).join(', ') : 'Shops closed', open.length ? '' : 'warn');
+}
+const renderCoop = renderShops;
 
 /* =========================================================
    6. Tabs, hash links, lazy loading, scheduler

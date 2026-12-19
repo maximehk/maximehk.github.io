@@ -256,3 +256,8 @@ details.conn[open] summary .t{color:var(--ink)}
 .hits .muted{padding:10px 14px}
 .homeline{margin:12px 0 0}
 .linkbtn{background:none;border:0;color:var(--blue);font:inherit;cursor:pointer;text-decoration:underline;min-height:32px;padding:0 4px}
+
+/* shops */
+.shops{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));grid-column:1/-1}
+.shop .open{margin:6px 0 2px}
+.hours li.sp span:last-child{color:var(--blue)}

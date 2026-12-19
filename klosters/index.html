@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Klosters today</title>
-<meta name="claude:search" content="A live dashboard for a ski stay in Klosters with a short summary on top and four tabs: mountain (which lifts and runs are open, snow, avalanche danger, forecast), webcams with 360° panoramas, travel (next local trains and trains or car to a home station you set yourself, with platforms per leg), and village (supermarket hours and useful links). Bright snowy layout with red accents, like a ski resort info screen.">
+<meta name="claude:search" content="A live dashboard for a ski stay in Klosters with a short summary on top and four tabs: mountain (which lifts and runs are open, snow, avalanche danger, forecast), webcams with 360° panoramas, travel (next local trains and trains or car to a home station you set yourself, with platforms per leg), and village (Coop and Spar opening hours and useful links). Bright snowy layout with red accents, like a ski resort info screen.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -108,13 +108,7 @@
 <!-- VILLAGE -->
 <section class="panel" id="p-village" role="tabpanel" aria-labelledby="t-village" hidden>
   <div class="band"><div class="wrap grid2">
-    <div class="card" id="coop">
-      <h3>Coop Klosters Platz</h3>
-      <p class="open" id="coopNow"></p>
-      <p class="addr">Bahnhofstrasse 10, by the station</p>
-      <ul class="hours" id="coopHours"></ul>
-      <p class="note" id="coopNote">Regular hours from Google Maps. Holidays: 24 Dec 08–17, 25 Dec closed, 26 Dec and 31 Dec–1 Jan 08–18. <a href="https://maps.google.com/maps?cid=7893220066506497977">Google Maps</a></p>
-    </div>
+    <div class="shops" id="shops"></div>
     <div class="card">
       <h3>Handy</h3>
       <ul class="links">
@@ -130,6 +124,6 @@
 
 <footer class="band foot"><div class="wrap">Static page; live data is fetched by your browser.</div></footer>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
