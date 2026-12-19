@@ -179,7 +179,7 @@ const stLabel = st => st === 'OPEN' ? t('open') : t('closed');
 function cardBody({L, s, li, sl, item, upper, first, lastUp, extra}) {
   const open = items => items.filter(i => i.status === 'OPEN').length;
   const A = AREA[L.area];
-  const rows = items => items.map(i => `<li>${dot(i.status)}<span>${esc(i.title)}</span><small>${esc(i.operatingHours || (i.note ? noteTxt(i.note) : stLabel(i.status)))}</small></li>`).join('');
+  const rows = items => items.map(i => `<li>${dot(i.status)}<span>${esc(i.title)}</span><small>${esc(i.status === 'OPEN' ? (i.operatingHours || stLabel(i.status)) : (i.prep ? t('In preparation') : i.note ? noteTxt(i.note) : stLabel(i.status)))}</small></li>`).join('');
   return `${s.msg ? `<p class="msg">${esc(s.msg)}</p>` : ''}
     ${s.open && !s.noHours ? `
     <div class="times">
