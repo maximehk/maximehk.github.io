@@ -7,14 +7,14 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const norm = s => String(s || '').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
 
 /* ---------- language: EN / DE / FR, remembered in this browser (shared with the Klosters page) ---------- */
-const LANGS = ['en', 'de', 'fr'];
+const LANGS = ['en', 'de', 'fr', 'pl', 'ro'];
 let lang = (() => {
   try { const q = new URLSearchParams(location.search).get('lang'); if (LANGS.includes(q)) return q; const s = localStorage.getItem('lang'); if (LANGS.includes(s)) return s; } catch (e) {}
   const n = (navigator.language || 'en').slice(0, 2).toLowerCase(); return LANGS.includes(n) ? n : 'en';
 })();
-const LOC = () => ({en:'en-GB', de:'de-CH', fr:'fr-CH'})[lang];
+const LOC = () => ({en:'en-GB', de:'de-CH', fr:'fr-CH', pl:'pl-PL', ro:'ro-RO'})[lang];
 function t(k, v = {}) { const d = window.I18N && window.I18N[lang]; const str = (lang !== 'en' && d && d[k]) || k; return str.replace(/\{(\w+)\}/g, (m, x) => v[x] != null ? v[x] : m); }
-const COMPASS = {en:['N','NE','E','SE','S','SW','W','NW'], de:['N','NO','O','SO','S','SW','W','NW'], fr:['N','NE','E','SE','S','SO','O','NO']};
+const COMPASS = {en:['N','NE','E','SE','S','SW','W','NW'], de:['N','NO','O','SO','S','SW','W','NW'], fr:['N','NE','E','SE','S','SO','O','NO'], pl:['N','NE','E','SE','S','SW','W','NW'], ro:['N','NE','E','SE','S','SV','V','NV']};
 const compass = deg => deg == null || isNaN(deg) ? '' : COMPASS[lang][Math.round(((+deg % 360) + 360) % 360 / 45) % 8];
 
 // Optional Google browser key (Routes API only). Empty = car map on tap only.
@@ -217,7 +217,7 @@ function renderReportInner(rep) {
   groups.sort((a, c) => c.b.level - a.b.level);
   const order = Object.keys(SLF_REG);
   const elev = p => p.lower ? t('above {m} m', {m:p.lower}) : p.upper ? t('below {m} m', {m:p.upper}) : t('all elevations');
-  const asp = a => a.length === 8 ? t('all aspects') : t('facing {a}', {a:a.map(x => ({en:x, de:x.replace(/E/g, 'O'), fr:x.replace(/W/g, 'O')})[lang]).join(' ')});
+  const asp = a => a.length === 8 ? t('all aspects') : t('facing {a}', {a:a.map(x => ({en:x, pl:x, de:x.replace(/E/g, 'O'), fr:x.replace(/W/g, 'O'), ro:x.replace(/W/g, 'V')})[lang]).join(' ')});
   $('#aval').innerHTML = groups.length ? groups.map(({b, regs}) => `<div class="av lv${b.level}"><div class="lvl">${esc(b.level)}${esc(b.sign)}</div>
       <div><strong>${esc(t(LEVEL[b.level] || ''))} · ${esc(regs.sort((x, y) => order.indexOf(x) - order.indexOf(y)).map(r => t(SLF_REG[r])).join(', '))}</strong>
       <small>${b.pr ? esc(`${t(PROB[b.pr.type] || b.pr.type)}, ${elev(b.pr)}, ${asp(b.pr.aspects)}`) : esc(t('No particular problem listed'))}<br>${b.validTo ? esc(t('valid until {d} {t}', {d:dayWord(b.validTo), t:hhmm(b.validTo)})) : ''}</small></div></div>`).join('') + `<p class="tt">${srcLink(SRC.slf, t('SLF avalanche bulletin'))}</p>`
