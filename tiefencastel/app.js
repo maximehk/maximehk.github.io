@@ -93,6 +93,7 @@ $('#chips').addEventListener('click', e => { const b = e.target.closest('[data-g
 const ARO = new Set(['weisshorn 1. sektion', 'weisshorn 2. sektion', 'hörnli-express', 'hörnli', 'plattenhorn', 'carmenna', 'kulm', 'tschuggen ost', 'tschuggen west', 'brüggerhorn', 'tomeli', 'ried', 'prätschli', 'weisshorn speed']);
 const BIVIO = new Set(['camon', 'tua', 'al cant', 'zauberteppich']);
 const NOTE = {'Nur für Fussgänger geöffnet.': 'Pedestrians only'};
+const noteTxt = n => t(NOTE[n] || n);
 
 async function fetchLenz() {
   const r = await fetch(AL_REPORT, {cache: 'no-store'}); if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -154,7 +155,7 @@ const AREA = {lenz:{hours:() => SRC.lenzHours, status:() => SRC.lenz, map:() => 
 
 function liftNow(item, upper, now) {
   if (!item) return {cls:'off', pill:t('No data'), msg:t('Not in today’s report'), open:false};
-  if (item.status !== 'OPEN') return {cls:'off', pill: item.prep ? t('In preparation') : t('Closed'), msg: item.note ? t(item.note) : t('Closed today'), open:false};
+  if (item.status !== 'OPEN') return {cls:'off', pill: item.prep ? t('In preparation') : t('Closed'), msg: item.note ? noteTxt(item.note) : t('Closed today'), open:false};
   const [a, b] = String(item.operatingHours || '').split('-').map(toMin);
   const partial = upper && upper.status !== 'OPEN';
   if (a == null || b == null) return {cls:'run', pill: partial ? t('Lower section only') : t('Open today'), msg: t('Reported open today; daily hours are on the official page.'), open:true, partial, noHours:true};
@@ -170,7 +171,7 @@ const stLabel = st => st === 'OPEN' ? t('open') : t('closed');
 function cardBody({L, s, li, sl, item, upper, first, lastUp, extra}) {
   const open = items => items.filter(i => i.status === 'OPEN').length;
   const A = AREA[L.area];
-  const rows = items => items.map(i => `<li>${dot(i.status)}<span>${esc(i.title)}</span><small>${esc(i.operatingHours || (i.note ? t(i.note) : stLabel(i.status)))}</small></li>`).join('');
+  const rows = items => items.map(i => `<li>${dot(i.status)}<span>${esc(i.title)}</span><small>${esc(i.operatingHours || (i.note ? noteTxt(i.note) : stLabel(i.status)))}</small></li>`).join('');
   return `${s.msg ? `<p class="msg">${esc(s.msg)}</p>` : ''}
     ${s.open && !s.noHours ? `
     <div class="times">
@@ -179,7 +180,7 @@ function cardBody({L, s, li, sl, item, upper, first, lastUp, extra}) {
       <div>${esc(t('Last down'))}<strong>${esc(item.down || '–')}</strong></div>
     </div>` : ''}
     <p class="tt">${A.hours() !== A.status() ? srcLink(A.hours(), t('Official hours')) + ' ' : ''}${srcLink(A.status(), t(A.label))}</p>
-    ${upper ? `<p class="secs"><span>${dot(item.status)}${esc(t('Lower section {s}', {s:stLabel(item.status)}))}</span><span>${dot(upper.status)}${esc(t('Upper section {s}', {s:stLabel(upper.status)}))}${upper.operatingHours ? ' · ' + esc(upper.operatingHours) : ''}${upper.note ? ' · ' + esc(t(upper.note)) : ''}</span></p>` : ''}
+    ${upper ? `<p class="secs"><span>${dot(item.status)}${esc(t('Lower section {s}', {s:stLabel(item.status)}))}</span><span>${dot(upper.status)}${esc(t('Upper section {s}', {s:stLabel(upper.status)}))}${upper.operatingHours ? ' · ' + esc(upper.operatingHours) : ''}${upper.note ? ' · ' + esc(noteTxt(upper.note)) : ''}</span></p>` : ''}
     ${li.length > 1 ? `<div class="counts"><span><b>${open(li)}</b>/${li.length} ${esc(t('lifts'))}</span>${sl.length ? `<span><b>${open(sl)}</b>/${sl.length} ${esc(t(L.area === 'lenz' ? 'runs open, all of Arosa Lenzerheide' : 'runs open'))}</span>` : ''}</div>` : ''}
     ${extra || ''}
     ${li.length > 1 ? `<details><summary>${esc(sl.length ? t('All lifts and runs') : t('All lifts'))}</summary><p class="tt">${srcLink(A.status(), t('Lifts'))} ${srcLink(A.map(), t(L.area === 'sav' ? 'Live ski map' : 'Piste map'))}</p>
