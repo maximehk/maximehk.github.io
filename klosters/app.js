@@ -165,6 +165,8 @@ function renderReportInner(rep) {
   if (homeRun.length === home.length) sum = `${home.map(c => c.L.short).join(' and ')} are running (last up ${home.map(c => c.lastUp).join(' / ')}).`;
   else sum = home.map(c => `${c.L.short}: ${c.s.pill.toLowerCase()}${c.s.open && c.lastUp && c.s.cls !== 'down' ? ` (last up ${c.lastUp})` : ''}`).join(' · ') + '.';
   if (homeSoon.length && !homeRun.length) sum = `${homeSoon.map(c => c.L.short).join(' and ')} open at ${homeSoon[0].first}. ` + sum;
+  const shut = home.filter(c => c.s.pill === 'Closed for today');
+  if (shut.length === home.length) sum = `${home.map(c => c.L.short).join(' and ')} are closed for today. First ride up tomorrow ${shut[0].first}, ${shut[0].s.msg.split('· ')[1] || ''}.`;
   const late = home.find(c => c.s.closingSoon);
   if (late) sum += ` ${late.L.short}: ${late.s.msg.toLowerCase()}.`;
   $('#summary').textContent = sum;
@@ -400,7 +402,7 @@ async function renderRoutes(box, list, want, long) {
       body.className = 'body';
       body.innerHTML = cs.length ? cs.map(c => connRow(c, long)).join('') : '<p class="muted">No trains found.</p>';
       if (openIdx >= 0 && body.querySelectorAll('details.conn')[openIdx]) body.querySelectorAll('details.conn')[openIdx].open = true;
-      if (f === 'dorf' && t === 'platz' && cs[0]) { chip('train', `Train Dorf→Platz ${hhmm(cs[0].from.departure)}`); mark('chipTrain'); }
+      if (f === 'dorf' && t === 'platz' && cs[0]) { chip('train', `Train Dorf→Platz ${hhmm(cs[0].from.departure)} (${inTxt(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})`); mark('chipTrain'); }
     } catch (e) {
       body.className = 'body muted';
       body.innerHTML = 'Timetable not reachable right now. <a href="https://www.sbb.ch/en">Open SBB</a>';
@@ -409,7 +411,7 @@ async function renderRoutes(box, list, want, long) {
   mark('trains');
 }
 async function loadChipTrain() {
-  try { const cs = await connections('dorf', 'platz', 1); if (cs[0]) { chip('train', `Train Dorf→Platz ${hhmm(cs[0].from.departure)}`); mark('chipTrain'); } } catch (e) {}
+  try { const cs = await connections('dorf', 'platz', 1); if (cs[0]) { chip('train', `Train Dorf→Platz ${hhmm(cs[0].from.departure)} (${inTxt(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})`); mark('chipTrain'); } } catch (e) {}
 }
 let seg = 'local';
 function loadTrains() {
