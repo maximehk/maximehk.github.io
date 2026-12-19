@@ -82,15 +82,18 @@ const MAIN = [
   {name:'Pischa', grp:'Pischa', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('pischa'), down:'16:30', downNote:'from the top'},
 ];
 
-function liftNow(item, upper, now) {
+const inTxt = m => m < 60 ? `${m} min` : fmtDur(m);
+function liftNow(item, upper, now, L) {
   if (!item) return {cls:'off', pill:'No data', msg:'Not in today’s report', open:false};
   if (item.status !== 'OPEN') return {cls:'off', pill:'Closed', msg: clean(item.remarks || item.additionalStatusName || '').name || 'Closed today', open:false};
   const [a, b] = String(item.operatingHours || '').split('-').map(toMin);
   const partial = upper && upper.status !== 'OPEN';
   if (a == null || b == null) return {cls:'run', pill: partial ? 'Lower section only' : 'Open', msg:'', open:true, partial};
-  if (now.min < a) return {cls:'soon', pill:'Opens ' + item.operatingHours.split('-')[0].trim(), msg:`First ride in ${fmtDur(a - now.min)}`, open:true, partial};
-  if (now.min < b) return {cls: partial ? 'down' : 'run', pill: partial ? 'Lower section only' : 'Running', msg: b - now.min <= 90 ? `Last ride up in ${fmtDur(b - now.min)}` : '', open:true, partial, running:true};
-  return {cls:'down', pill:'Uphill over', msg:'Rides up are over for today', open:true, partial};
+  const first = item.operatingHours.split('-')[0].trim(), down = toMin(L && L.down);
+  if (now.min < a) return {cls:'soon', pill:'Opens ' + first, msg:`First ride up in ${inTxt(a - now.min)}`, open:true, partial};
+  if (now.min < b) return {cls: partial ? 'down' : 'run', pill: partial ? 'Lower section only' : 'Running', msg:`Last ride up in ${inTxt(b - now.min)}`, open:true, partial, running:true, closingSoon: b - now.min <= 90};
+  if (down != null && now.min < down) return {cls:'down', pill:'Uphill over', msg:`Last ride down ${L.down} · in ${inTxt(down - now.min)}`, open:true, partial};
+  return {cls:'down', pill:'Closed for today', msg:`Opens tomorrow at ${first} (today's hours) · in ${inTxt(1440 - now.min + a)}`, open:true, partial};
 }
 const dot = st => `<i class="dot ${st === 'OPEN' ? 'on' : ''}"></i>`;
 const stLabel = st => st === 'OPEN' ? 'open' : 'closed';
@@ -115,7 +118,17 @@ function cardBody({L, s, li, sl, item, upper, first, lastUp, valley}) {
     </details>` : ''}`;
 }
 
+let lastRep = null;
 function renderReport(rep) {
+  // keep whatever the viewer has expanded across the per-minute re-render
+  const openIdx = sel => [...document.querySelectorAll(sel + ' details')].map((d, i) => d.open ? i : -1).filter(i => i >= 0);
+  const keep = {list: openIdx('#liftList'), others: openIdx('#liftOthers')};
+  renderReportInner(rep);
+  const restore = (sel, idx) => { const ds = document.querySelectorAll(sel + ' details'); idx.forEach(i => { if (ds[i]) ds[i].open = true; }); };
+  if (lastRep) { restore('#liftList', keep.list); restore('#liftOthers', keep.others); }
+  lastRep = rep;
+}
+function renderReportInner(rep) {
   const tab = k => (rep.tabs.find(t => t.key === k) || {}).content;
   const lifts = tab('lifts') || [], slopes = tab('slopes') || [];
   const now = zurichNow();
@@ -126,7 +139,7 @@ function renderReport(rep) {
     const li = grp(lifts, L.grp), sl = grp(slopes, L.grp);
     const item = li.find(i => L.m(norm(i.title)));
     const upper = L.s2 ? li.find(i => L.s2(norm(i.title)) && i !== item) : null;
-    const s = liftNow(item, upper, now);
+    const s = liftNow(item, upper, now, L);
     const [first, lastUp] = String(item?.operatingHours || '').split('-').map(x => x.trim());
     const valley = L.valley ? L.valley.groups.flatMap(g => grp(slopes, g)).filter(i => L.valley.re.test(i.title) && i.type !== 'SLEDDING_TRAIL') : [];
     return {L, s, li, sl, item, upper, first, lastUp, valley};
@@ -152,7 +165,7 @@ function renderReport(rep) {
   if (homeRun.length === home.length) sum = `${home.map(c => c.L.short).join(' and ')} are running (last up ${home.map(c => c.lastUp).join(' / ')}).`;
   else sum = home.map(c => `${c.L.short}: ${c.s.pill.toLowerCase()}${c.s.open && c.lastUp && c.s.cls !== 'down' ? ` (last up ${c.lastUp})` : ''}`).join(' · ') + '.';
   if (homeSoon.length && !homeRun.length) sum = `${homeSoon.map(c => c.L.short).join(' and ')} open at ${homeSoon[0].first}. ` + sum;
-  const late = home.find(c => c.s.msg && c.s.running);
+  const late = home.find(c => c.s.closingSoon);
   if (late) sum += ` ${late.L.short}: ${late.s.msg.toLowerCase()}.`;
   $('#summary').textContent = sum;
 
@@ -373,7 +386,7 @@ function connRow(c, long) {
   const meta = [long ? (c.transfers ? `${c.transfers} change${c.transfers === 1 ? '' : 's'}${via.length ? ' (' + via.join(', ') + ')' : ''}` : 'direct') : ''].filter(Boolean).join(' · ');
   return `<details class="conn"><summary>
     <div class="t">${esc(hhmm(dep))}${late > 0 ? `<span class="late">+${late}</span>` : ''}</div>
-    <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || 'Train')}</b> ${inMin < 60 ? `<span class="in">in ${inMin} min</span>` : ''}<br><small>${c.from.platform ? 'pl. ' + esc(c.from.platform) + ' → ' : ''}arr. ${esc(hhmm(c.to.arrival))}${meta ? ' · ' + esc(meta) : ''}</small></div>
+    <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || 'Train')}</b> <span class="in">in ${esc(inTxt(inMin))}</span><br><small>${c.from.platform ? 'pl. ' + esc(c.from.platform) + ' → ' : ''}arr. ${esc(hhmm(c.to.arrival))}${meta ? ' · ' + esc(meta) : ''}</small></div>
     <div class="d">${d != null ? fmtDur(d) : ''}</div></summary>
     <ol class="legs">${legs(c)}</ol><p class="tt legsrc">${srcLink(timetableUrl(c.from.station.name, c.to.station.name, c.from.departure), 'Full timetable (search.ch)')}</p></details>`;
 }
@@ -502,13 +515,13 @@ const fmtH = h => h ? `${h[0]}–${h[1]}` : 'closed';
 function shopState(sh) { // from static data
   const now = zurichNow(), t = hoursOn(sh, 0).h;
   if (t && now.min >= toMin(t[0]) && now.min < toMin(t[1])) return {open:true, close:t[1], left: toMin(t[1]) - now.min};
-  if (t && now.min < toMin(t[0])) return {open:false, next:`opens ${t[0]}`};
-  for (let n = 1; n < 8; n++) { const x = hoursOn(sh, n).h; if (x) return {open:false, next:`opens ${n === 1 ? 'tomorrow' : wdOf(n)} ${x[0]}`}; }
+  if (t && now.min < toMin(t[0])) return {open:false, next:`opens ${t[0]}`, wait: toMin(t[0]) - now.min};
+  for (let n = 1; n < 8; n++) { const x = hoursOn(sh, n).h; if (x) return {open:false, next:`opens ${n === 1 ? 'tomorrow' : wdOf(n)} ${x[0]}`, wait: n * 1440 - now.min + toMin(x[0])}; }
   return {open:false, next:''};
 }
 function shopCard(sh, st, rows, note) {
   return `<div class="card shop"><h3>${esc(sh.title)}</h3>
-    <p class="open ${st.open ? 'yes' : 'no'}">${st.open ? `Open now · closes ${esc(st.close)}${st.left <= 60 ? ` (in ${st.left} min)` : ''}` : `Closed${st.next ? ' · ' + esc(st.next) : ''}`}</p>
+    <p class="open ${st.open ? 'yes' : 'no'}">${st.open ? `Open now · closes ${esc(st.close)} · in ${esc(inTxt(st.left))}` : `Closed${st.next ? ' · ' + esc(st.next) : ''}${st.wait != null ? ' · in ' + esc(inTxt(st.wait)) : ''}`}</p>
     <p class="addr">${esc(sh.addr)}</p>
     <ul class="hours">${rows}</ul>
     <p class="note">${esc(note)} ${srcLink(sh.url, 'Official hours')} ${srcLink('https://maps.google.com/maps?cid=' + sh.cid, 'Google Maps')}</p></div>`;
@@ -531,7 +544,7 @@ async function googleShop(sh) {
   const rows = (h.weekdayDescriptions || []).map((line, i) => { const [dd, ...rest] = line.split(': '); return `<li class="${i === ti ? 'today' : ''}"><span>${esc(dd.slice(0, 3))}</span><span>${esc(rest.join(': '))}</span></li>`; }).join('');
   const today = (h.periods || []).filter(p => p.open && p.open.day === (ti + 1) % 7);
   const cur = today.find(p => p.close && now.min >= m(p.open) && now.min < m(p.close)), next = today.find(p => now.min < m(p.open));
-  const st = cur ? {open:true, close:`${two(cur.close.hour)}:${two(cur.close.minute || 0)}`, left: m(cur.close) - now.min} : {open:false, next: next ? `opens ${two(next.open.hour)}:${two(next.open.minute || 0)}` : ''};
+  const st = cur ? {open:true, close:`${two(cur.close.hour)}:${two(cur.close.minute || 0)}`, left: m(cur.close) - now.min} : {open:false, next: next ? `opens ${two(next.open.hour)}:${two(next.open.minute || 0)}` : '', wait: next ? m(next.open) - now.min : null};
   return {st, rows, note:'Live from Google Maps, holiday hours included.'};
 }
 async function renderShops() {
@@ -541,7 +554,8 @@ async function renderShops() {
   }));
   $('#shops').innerHTML = out.map(o => shopCard(o.sh, o.st, o.rows, o.note)).join('');
   const open = out.filter(o => o.st.open);
-  chip('coop', open.length ? open.map(o => `${o.sh.name} till ${o.st.close}`).join(', ') : 'Shops closed', open.length ? '' : 'warn');
+  const soonest = out.filter(o => !o.st.open && o.st.wait != null).sort((a, b) => a.st.wait - b.st.wait)[0];
+  chip('coop', open.length ? open.map(o => `${o.sh.name} till ${o.st.close} (${inTxt(o.st.left)})`).join(', ') : soonest ? `Shops closed · ${soonest.sh.name} opens in ${inTxt(soonest.st.wait)}` : 'Shops closed', open.length ? '' : 'warn');
 }
 const renderCoop = renderShops;
 
@@ -593,7 +607,7 @@ const JOBS = [
 ];
 function tick() {
   if (document.hidden) return;
-  renderCoop(); renderChips();
+  renderCoop(); if (lastRep) renderReport(lastRep); renderChips();
   for (const j of JOBS) if ((!j.when || j.when()) && Date.now() - (fresh[j.k] || 0) >= j.every) { fresh[j.k] = Date.now(); j.run(); }
 }
 setInterval(tick, 30000);
