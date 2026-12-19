@@ -372,3 +372,4 @@ if (window.I18N.pl) Object.assign(window.I18N.pl, {'Post offices': 'Poczta'}); i
     Object.assign(d, Object.fromEntries(Object.entries(NEW[l] || {}).filter(([k]) => !d[k])));
   }
 })();
+Object.assign(window.I18N.de, {'Cams': 'Webcams'}); Object.assign(window.I18N.fr, {'Cams': 'Webcams'}); if (window.I18N.pl) window.I18N.pl['Cams'] = 'Kamery'; if (window.I18N.ro) window.I18N.ro['Cams'] = 'Camere';
