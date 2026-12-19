@@ -219,7 +219,7 @@ Object.assign(window.I18N.fr, {'Lenzerheide east · Rothorn': 'Lenzerheide est �
 // Trin page
 Object.assign(window.I18N.de, {
   'Planned': 'Geplant', 'Opens tomorrow at {t} · in {d}': 'Öffnet morgen um {t} · in {d}', 'LAAX Map': 'LAAX Map', 'lifts running now': 'Anlagen jetzt in Betrieb',
-  '{n} of {m} lifts running · {p} planned today': '{n} von {m} Anlagen in Betrieb · {p} heute geplant', 'First FlemX up from Flims tomorrow at {t}, in {d}.': 'Erste FlemX-Bergfahrt ab Flims morgen um {t}, in {d}.',
+  '{n} of {m} lifts running now · {p} scheduled': '{n} von {m} Anlagen jetzt in Betrieb · {p} geplant', 'First FlemX up from Flims tomorrow at {t}, in {d}.': 'Erste FlemX-Bergfahrt ab Flims morgen um {t}, in {d}.',
   '{n} of {m} runs open.': '{n} von {m} Pisten offen.', 'at {p}': 'bei {p}', 'estimate': 'Schätzung', 'new {a} (24 h)': 'neu {a} (24 h)',
   'Snow depth {h} cm at La Fuorcla (2325 m), +{n} cm in 24 h.': 'Schneehöhe {h} cm bei La Fuorcla (2325 m), +{n} cm in 24 h.',
   'Lifts, times and snow: LAAX’s own live data (the same feed as laax.com and the LAAX Map). Avalanches: SLF. Checked {t}.': 'Anlagen, Zeiten und Schnee: die Live-Daten von LAAX (dieselben wie auf laax.com und in der LAAX Map). Lawinen: SLF. Geprüft {t}.',
@@ -238,7 +238,7 @@ Object.assign(window.I18N.de, {
 });
 Object.assign(window.I18N.fr, {
   'Planned': 'Prévu', 'Opens tomorrow at {t} · in {d}': 'Ouvre demain à {t} · dans {d}', 'LAAX Map': 'LAAX Map', 'lifts running now': 'remontées en service',
-  '{n} of {m} lifts running · {p} planned today': '{n} remontées sur {m} en service · {p} prévues aujourd’hui', 'First FlemX up from Flims tomorrow at {t}, in {d}.': 'Premier FlemX depuis Flims demain à {t}, dans {d}.',
+  '{n} of {m} lifts running now · {p} scheduled': '{n} remontées sur {m} en service · {p} prévues', 'First FlemX up from Flims tomorrow at {t}, in {d}.': 'Premier FlemX depuis Flims demain à {t}, dans {d}.',
   '{n} of {m} runs open.': '{n} pistes sur {m} ouvertes.', 'at {p}': 'à {p}', 'estimate': 'estimation', 'new {a} (24 h)': 'nouvelle {a} (24 h)',
   'Snow depth {h} cm at La Fuorcla (2325 m), +{n} cm in 24 h.': 'Hauteur de neige {h} cm à La Fuorcla (2325 m), +{n} cm en 24 h.',
   'Lifts, times and snow: LAAX’s own live data (the same feed as laax.com and the LAAX Map). Avalanches: SLF. Checked {t}.': 'Remontées, horaires et neige : les données en direct de LAAX (les mêmes que laax.com et la LAAX Map). Avalanches : SLF. Vérifié à {t}.',

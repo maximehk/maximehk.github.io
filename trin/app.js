@@ -180,7 +180,7 @@ function renderReportInner(rep) {
       </details>`).join('');
     const sm = rep.wx?.summary || {};
     const planned = L.lifts.filter(i => i.status !== 'closed' && i.start).length;
-    $('#liftsTitle').textContent = sm.lifts ? t('{n} of {m} lifts running · {p} planned today', {n:sm.lifts.open, m:sm.lifts.total, p:planned}) : t('Lifts');
+    $('#liftsTitle').textContent = sm.lifts ? t('{n} of {m} lifts running now · {p} scheduled', {n:sm.lifts.open, m:sm.lifts.total, p:planned}) : t('Lifts');
     const home = cards.filter(c => c.B.home);
     let sum = home.map(c => `${t(c.B.short)}: ${c.s.pill.toLowerCase()}${c.s.running || c.s.cls === 'soon' ? ' ' + t('(last up {t})', {t:c.item.lastUp || c.item.end}) : ''}`).join(' · ') + '.';
     const f = home[0];
