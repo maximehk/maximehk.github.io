@@ -2,7 +2,7 @@
 window.I18N = {
 de: {
   'updated': 'aktualisiert', 'Refresh everything now': 'Alles jetzt aktualisieren', 'Loading the live lift report…': 'Live-Anlagenbericht wird geladen…',
-  'Mountain': 'Berg', 'Webcams': 'Webcams', 'Travel': 'Reisen', 'Village': 'Dorf', 'Sections': 'Bereiche', 'Language': 'Sprache',
+  'Mountain': 'Berg', 'Weather': 'Wetter', 'Next 12 hours': 'Nächste 12 Stunden', 'Webcams': 'Webcams', 'Travel': 'Reisen', 'Village': 'Dorf', 'Sections': 'Bereiche', 'Language': 'Sprache',
   'Gotschna, live': 'Gotschna, live', 'loaded {t}': 'geladen {t}', '· old': '· alt', 'Loading…': 'Lädt…',
   'Live view towards Gotschna above Klosters': 'Live-Blick zum Gotschna oberhalb Klosters',
   // lifts
@@ -83,7 +83,7 @@ de: {
 },
 fr: {
   'updated': 'mis à jour', 'Refresh everything now': 'Tout actualiser', 'Loading the live lift report…': 'Chargement du bulletin des remontées…',
-  'Mountain': 'Montagne', 'Webcams': 'Webcams', 'Travel': 'Trajets', 'Village': 'Village', 'Sections': 'Rubriques', 'Language': 'Langue',
+  'Mountain': 'Montagne', 'Weather': 'Météo', 'Next 12 hours': '12 prochaines heures', 'Webcams': 'Webcams', 'Travel': 'Trajets', 'Village': 'Village', 'Sections': 'Rubriques', 'Language': 'Langue',
   'Gotschna, live': 'Gotschna, en direct', 'loaded {t}': 'chargé {t}', '· old': '· ancien', 'Loading…': 'Chargement…',
   'Live view towards Gotschna above Klosters': 'Vue en direct vers le Gotschna au-dessus de Klosters',
   'Lifts': 'Remontées', '{n} of {m} mountains open today': '{n} domaines sur {m} ouverts aujourd’hui',

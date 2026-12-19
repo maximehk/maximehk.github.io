@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
@@ -38,6 +38,7 @@
 <nav class="tabs" role="tablist" aria-label="Sections" data-i18n-attr="aria-label">
   <div class="wrap tabrow">
     <button role="tab" id="t-mountain" aria-controls="p-mountain" data-tab="mountain" type="button" data-i18n>Mountain</button>
+    <button role="tab" id="t-weather" aria-controls="p-weather" data-tab="weather" type="button" data-i18n>Weather</button>
     <button role="tab" id="t-webcams" aria-controls="p-webcams" data-tab="webcams" type="button" data-i18n>Webcams</button>
     <button role="tab" id="t-travel" aria-controls="p-travel" data-tab="travel" type="button" data-i18n>Travel</button>
     <button role="tab" id="t-village" aria-controls="p-village" data-tab="village" type="button" data-i18n>Village</button>
@@ -60,18 +61,6 @@
     <div class="stns" id="stations"><p class="muted" data-i18n>Loading…</p></div>
     <details class="more" id="moreStations" hidden><summary data-i18n>More stations</summary><div class="stns" id="stations2"></div></details>
   </div></div>
-  <div class="band" id="meteo"><div class="wrap">
-    <h2 data-i18n>Weather: Weissfluhjoch and Klosters</h2>
-    <p class="tt"><a class="srcl" data-src="wfj" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss measurements</span> ↗</a> <a class="srcl" data-src="meteo" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss Klosters</span> ↗</a></p>
-    <div class="mgrid" id="meteoBox"><p class="muted" data-i18n>Loading…</p></div>
-    <p class="note" data-i18n>Weissfluhjoch is measured by MeteoSwiss every 10 minutes. Klosters has no MeteoSwiss station, so it shows the MeteoSwiss ICON-CH1 model. Solid line: measured, dashed: model forecast.</p>
-  </div></div>
-  <div class="band alt" id="forecast"><div class="wrap">
-    <h2 data-i18n>Forecast: village and peaks</h2>
-    <p class="tt"><a class="srcl" data-src="meteo" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss Klosters</span> ↗</a></p>
-    <div class="stns" id="wx"><p class="muted" data-i18n>Loading…</p></div>
-    <p class="note" data-i18n>Model forecast, not measurements. Gusts of 50 km/h or more are red: that's when lifts start to close.</p>
-  </div></div>
   <div class="band" id="skimaps"><div class="wrap">
     <h2 data-i18n>Live ski maps</h2>
     <p class="note" data-i18n>Open lifts and runs drawn live on the piste map, from the operator's own map system. Loaded only when you tap.</p>
@@ -84,6 +73,22 @@
   <div class="band alt" id="sledge"><div class="wrap">
     <div class="grid2" id="extras"></div>
     <details class="src"><summary data-i18n>Sources</summary><p id="srcMountain"></p></details>
+  </div></div>
+</section>
+
+<!-- WEATHER -->
+<section class="panel" id="p-weather" role="tabpanel" aria-labelledby="t-weather" hidden>
+  <div class="band" id="meteo"><div class="wrap">
+    <h2 data-i18n>Weather: Weissfluhjoch and Klosters</h2>
+    <p class="tt"><a class="srcl" data-src="wfj" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss measurements</span> ↗</a> <a class="srcl" data-src="meteo" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss Klosters</span> ↗</a></p>
+    <div class="mgrid" id="meteoBox"><p class="muted" data-i18n>Loading…</p></div>
+    <p class="note" data-i18n>Weissfluhjoch is measured by MeteoSwiss every 10 minutes. Klosters has no MeteoSwiss station, so it shows the MeteoSwiss ICON-CH1 model. Solid line: measured, dashed: model forecast.</p>
+  </div></div>
+  <div class="band alt" id="forecast"><div class="wrap">
+    <h2 data-i18n>Forecast: village and peaks</h2>
+    <p class="tt"><a class="srcl" data-src="meteo" target="_blank" rel="noopener"><span data-i18n>MeteoSwiss Klosters</span> ↗</a></p>
+    <div class="stns" id="wx"><p class="muted" data-i18n>Loading…</p></div>
+    <p class="note" data-i18n>Model forecast, not measurements. Gusts of 50 km/h or more are red: that's when lifts start to close.</p>
   </div></div>
 </section>
 
@@ -146,7 +151,7 @@
 
 <footer class="band foot"><div class="wrap" data-i18n>Static page; live data is fetched by your browser.</div></footer>
 
-<script src="i18n.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="i18n.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

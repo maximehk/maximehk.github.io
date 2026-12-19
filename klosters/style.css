@@ -299,3 +299,16 @@ h3 small .srcl{margin-left:8px}
 .chart .lw{stroke:var(--blue)}
 .chart .lg{stroke:var(--blue);opacity:.45;stroke-width:2}
 .chart .dash{stroke-dasharray:7 6}
+
+/* weather tab */
+:root{--cloud:light-dark(#c9d3dc,#7d8b97);--cloud2:light-dark(#aab7c2,#5c6a76)}
+.ico{flex:none;vertical-align:middle}
+.mt{display:flex;align-items:center;gap:6px}
+.stn .sd{display:flex;align-items:center;gap:6px}
+.hours12{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:12px 0 4px;text-align:center}
+.hours12 div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:10px;background:var(--alt)}
+.hours12 span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hours12 b{font-size:15px}.hours12 small{font-size:11px;color:var(--muted)}
+.hours12 small.gust{color:var(--red)}
+.tabrow{grid-template-columns:repeat(5,minmax(0,1fr));max-width:760px}
+@media(max-width:420px){.tabrow button{font-size:13px;padding:0 2px}}

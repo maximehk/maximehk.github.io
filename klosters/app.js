@@ -72,12 +72,12 @@ const STALE = 15 * 60000;
 /* ---------- header chips (each jumps to its tab) ---------- */
 const CHIPS = {};
 const CHIP_ORDER = ['aval', 'wind', 'snow', 'train', 'coop'];
-const CHIP_GO = {aval:'mountain/snow', wind:'mountain/forecast', snow:'mountain/forecast', train:'travel', coop:'village'};
+const CHIP_GO = {aval:'mountain/snow', wind:'weather/meteo', snow:'weather/forecast', train:'travel', coop:'village'};
 const CHIP_SRC = {aval:'report', wind:'meteo', snow:'weather', train:'chipTrain', coop:''};
 function chip(key, text, tone = '') { CHIPS[key] = text ? {text, tone} : null; renderChips(); }
 function renderChips() {
   $('#chips').innerHTML = CHIP_ORDER.filter(k => CHIPS[k]).map(k => {
-    const c = CHIPS[k], src = CHIP_SRC[k], old = src && fresh[src] && Date.now() - fresh[src] > STALE;
+    const c = CHIPS[k], src = CHIP_SRC[k], old = src && fresh[src] && Date.now() - fresh[src] > (src === 'weather' ? 3 * STALE : STALE);
     return `<button type="button" class="${esc(c.tone)}${old ? ' stale' : ''}" data-go="${CHIP_GO[k]}">${esc(c.text)}${old ? ' ' + esc(t('· old')) : ''}</button>`;
   }).join('');
 }
@@ -349,14 +349,33 @@ const SPOTS = [
 const WMO = {0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Drizzle',53:'Drizzle',55:'Drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm'};
 const snowTxt = v => v >= 1 ? `<b class="snow">${esc(t('{n} cm snow', {n:Math.round(v)}))}</b>` : esc(v > 0 ? t('a dusting') : t('no snow'));
 const wmo = c => WMO[c] ? t(WMO[c]) : '—';
+// weather pictograms (inline SVG, no external images)
+const ICON_SUN = '<circle cx="32" cy="32" r="11" fill="#f5b301"/><g stroke="#f5b301" stroke-width="4" stroke-linecap="round"><path d="M32 8v7M32 49v7M8 32h7M49 32h7M15 15l5 5M44 44l5 5M49 15l-5 5M20 44l-5 5"/></g>';
+const ICON_MOON = '<path d="M38 12a20 20 0 1 0 14 30 16 16 0 0 1-14-30z" fill="#c9b458"/>';
+const cloud = (x = 0, y = 0, fill = 'var(--cloud)') => `<path transform="translate(${x} ${y})" d="M18 50h30a11 11 0 0 0 0-22 15 15 0 0 0-28-3 10 10 0 0 0-2 25z" fill="${fill}"/>`;
+function icon(code, night, size = 40) {
+  const c = +code, k = c <= 1 ? 'clear' : c === 2 ? 'partly' : c === 3 ? 'cloud' : c <= 48 ? 'fog' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 95 ? 'storm' : 'rain';
+  const sky = night ? ICON_MOON : ICON_SUN;
+  let g;
+  if (isNaN(c)) return '';
+  if (k === 'clear') g = sky;
+  else if (k === 'partly') g = `<g transform="translate(-8 -8) scale(.8)">${sky}</g>${cloud(4, 6)}`;
+  else if (k === 'cloud') g = cloud(-2, -6, 'var(--cloud2)') + cloud(4, 2);
+  else if (k === 'fog') g = cloud(0, -8) + '<g stroke="var(--muted)" stroke-width="4" stroke-linecap="round"><path d="M12 50h40M18 58h30"/></g>';
+  else if (k === 'rain') g = cloud(0, -8) + '<g stroke="#2f80ed" stroke-width="4" stroke-linecap="round"><path d="M22 48l-3 8M33 48l-3 8M44 48l-3 8"/></g>';
+  else if (k === 'snow') g = cloud(0, -8) + '<g fill="#5aa9e6"><circle cx="21" cy="52" r="3.5"/><circle cx="32" cy="57" r="3.5"/><circle cx="43" cy="52" r="3.5"/></g>';
+  else g = cloud(0, -8) + '<path d="M34 42l-9 12h7l-4 10 12-14h-7l4-8z" fill="#f5b301"/>';
+  return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">${g}</svg>`;
+}
+const isNight = ms => { const hh = +new Intl.DateTimeFormat('en-GB', {timeZone: TZ, hour:'2-digit', hourCycle:'h23'}).format(new Date(ms)); return hh < 7 || hh >= 17; };
 function renderWeather(d) {
   $('#wx').innerHTML = d.map((w, i) => {
     const s = SPOTS[i], c = w.current, y = w.daily, gust = Math.round(c.wind_gusts_10m);
     return `<div class="stn"><div class="sh"><strong>${esc(s.n)}</strong><small>${s.el} m</small></div>
-      <div class="sd">${Math.round(c.temperature_2m)}°</div>
+      <div class="sd">${icon(c.weather_code, isNight(Date.now()), 36)}${Math.round(c.temperature_2m)}°</div>
       <div class="sf">${esc(t('Now:'))} ${esc(wmo(c.weather_code))}, ${esc(t('wind'))} ${Math.round(c.wind_speed_10m)}/<span class="${gust >= 50 ? 'gust' : ''}">${gust}</span> km/h<br>
         ${esc(t('Today:'))} ${Math.round(y.temperature_2m_min[0])}…${Math.round(y.temperature_2m_max[0])}°, ${snowTxt(y.snowfall_sum[0])}, ${esc(t('{h} h sun', {h:Math.round(y.sunshine_duration[0] / 3600)}))}<br>
-        ${esc(t('Tomorrow:'))} ${esc(wmo(y.weather_code[1]))}, ${Math.round(y.temperature_2m_min[1])}…${Math.round(y.temperature_2m_max[1])}°, ${snowTxt(y.snowfall_sum[1])}</div></div>`;
+        ${icon(y.weather_code[1], false, 22)} ${esc(t('Tomorrow:'))} ${esc(wmo(y.weather_code[1]))}, ${Math.round(y.temperature_2m_min[1])}…${Math.round(y.temperature_2m_max[1])}°, ${snowTxt(y.snowfall_sum[1])}</div></div>`;
   }).join('');
   const wf = d[2];
   if (wf) { const t1 = wf.daily.snowfall_sum[1]; chip('snow', t1 >= 1 ? t('+{n} cm tomorrow', {n:Math.round(t1)}) : t('No snow tomorrow'), t1 >= 1 ? 'good' : ''); }
@@ -449,10 +468,11 @@ function renderMeteo(d) {
       {pts: mod.map(p => ({t: p.t, v: p.gust})), cls: 'lg dash'}, {pts: mod.map(p => ({t: p.t, v: p.wind})), cls: 'lw dash'}];
     return `<div class="mcard">
       <div class="mh"><div><h3>${esc(sp.n)}</h3><small>${sp.el} m · ${esc(last ? t('measured {t}', {t:hhmm(last.t)}) : t('model now'))}</small></div>
-        <div class="mt">${Math.round(cur.temp * 10) / 10}°</div></div>
+        <div class="mt">${icon((nearest(mod) || {}).code, isNight(now), 44)}${Math.round(cur.temp * 10) / 10}°</div></div>
       <p class="mw"><span class="${g != null && g >= 50 ? 'gust' : ''}">${esc(t('wind {w} km/h from {d}', {w:Math.round(cur.wind), d:compass(cur.dir)}))} · ${esc(t('gusts {g} km/h', {g: g ?? '–'}))}</span>${last && last.snow != null ? ' · ' + esc(t('snow depth {s} cm', {s:Math.round(last.snow)})) : ''}</p>
       <p class="ms">${esc(t('last 6 h'))}: ${esc(t('min {a}° · max {b}°', {a:pmin, b:pmax}))}${pg ? ' · ' + esc(t('peak gust {g} km/h at {t}', {g:Math.round(pg.gust), t:hhmm(pg.t)})) : ''}<br>
         ${fmin != null ? esc(t('Next 12 h: {a}…{b}°, gusts up to {g} km/h', {a:fmin, b:fmax, g:fg})) : ''}</p>
+      <div class="hours12" role="list" aria-label="${esc(t('Next 12 hours'))}">${futM.filter(p => p.t > now).filter((p, k) => k % 2 === 0).slice(0, 6).map(p => `<div role="listitem"><span>${esc(hhmm(p.t))}</span>${icon(p.code, isNight(p.t), 34)}<b>${Math.round(p.temp)}°</b><small class="${(p.gust || 0) >= 50 ? 'gust' : ''}">${Math.round(p.gust || p.wind)} km/h</small></div>`).join('')}</div>
       <p class="clab">${esc(t('Temperature'))}</p>${chartSVG(tempSeries, '°', {label: t('Temperature')})}
       <p class="clab">${esc(t('Wind and gusts'))} <small>km/h</small></p>${chartSVG(windSeries, '', {zero: true, label: t('Wind and gusts')})}
     </div>`;
@@ -676,8 +696,8 @@ const renderCoop = renderShops;
 /* =========================================================
    6. Tabs, hash links, lazy loading, scheduler
    ========================================================= */
-const TABS = ['mountain', 'webcams', 'travel', 'village'];
-const OLD = {skimaps:['mountain','skimaps'], lifts:['mountain','liftsTitle'], cams:['webcams'], snow:['mountain','snow'], weather:['mountain','forecast'], forecast:['mountain','forecast'], trains:['travel'],  coop:['village']};
+const TABS = ['mountain', 'weather', 'webcams', 'travel', 'village'];
+const OLD = {skimaps:['mountain','skimaps'], lifts:['mountain','liftsTitle'], cams:['webcams'], snow:['mountain','snow'], forecast:['weather','forecast'], meteo:['weather','meteo'], trains:['travel'],  coop:['village']};
 let current = 'mountain';
 const opened = {};
 function setTab(name, section, fromHash) {
