@@ -79,7 +79,7 @@ const MAIN = [
   {name:'Parsennbahn', grp:'Parsenn Davos', m:t => t.includes('höhenweg') && t.includes('davos'), s2:t => t.includes('höhenweg') && t.includes('weissfluhjoch'), down:'16:50', downNote:'from Weissfluhjoch'},
   {name:'Jakobshorn', grp:'Jakobshorn', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('ischalp') && t.includes('davos'), s2:t => t.includes('jschalp') && t.includes('jakobshorn'), down:'16:37', downNote:'from the summit'},
   {name:'Rinerhorn', grp:'Rinerhorn', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('jatzmeder'), down:'16:45', downNote:'from the top'},
-  {name:'Pischa', grp:'Pischa', m:t => t.includes('pischa'), down:'16:30', downNote:'from the top'},
+  {name:'Pischa', grp:'Pischa', map:'https://www.siscontrol.ch/d001/sismap/davos-sued/2', m:t => t.includes('pischa'), down:'16:30', downNote:'from the top'},
 ];
 
 function liftNow(item, upper, now) {
