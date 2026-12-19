@@ -700,52 +700,128 @@ async function renderShops() {
 }
 const renderCoop = renderShops;
 
+const EV_CFG = {key:'', re:/klosters|serneus|saas|schlap+in|monbiel|selfranga|aeuja/i, mtnRe:/madrisa/i, mtn:['Madrisa'], chip1:'1 event in Klosters today', chipN:'{n} events in Klosters today'};
 /* =========================================================
-   5b. Events in Klosters: the Davos Klosters tourism calendar (DE or EN), filtered to Klosters' villages
+   5b. Events: the Davos Klosters tourism calendar (DE or EN), filtered to this page's villages,
+       plus the mountain railways' own events (copied from davosklostersmountains.ch, which browsers can't read directly).
+       Tap an event for details, all its dates and the source link.
    ========================================================= */
 const EVENTS = {en:'https://api.davos.ch/en/experience/events', de:'https://api.davos.ch/erleben/events'};
 const evLang = () => lang === 'de' ? 'de' : 'en';
-const KLO_RE = /klosters|serneus|saas|schlap+in|monbiel|selfranga|aeuja/i;
-let evData = null, evDay = 0;
+const DKM_EV = 'https://www.davosklostersmountains.ch/';
+// Each: tag, titles, place, dates [start, end, from, to], text, source pages. Checked on davosklostersmountains.ch, Dec 2026.
+const MTN_EVENTS = [
+  {tag:'Madrisa', t:{en:'Anavon ski test', de:'Anavon Skitest'}, loc:'Madrisa', d:[['2026-12-26','2026-12-26','09:00','15:00'], ['2026-12-27','2026-12-27','09:00','15:00']],
+   sum:{en:'Free test of skis made in Graubünden, directly on the mountain.', de:'Testet Euren nachhaltigen Bündner-Traumski gratis auf der Madrisa.'},
+   body:{en:'Register on the mountain with your ID. First skis out 09:00, last 15:00, all back by 15:30. 2–3 runs per model; no reservations. Organised by Anavon Ski AG.', de:'Registrierung direkt am Berg mit Personalausweis. Erste Skiausgabe 9:00, letzte 15:00, Rückgabe bis 15:30. 2–3 Abfahrten pro Modell, keine Reservationen. Organisiert durch Anavon Ski AG.'},
+   url:{en:'en/mountains/gastro-events/events/Stockli-ski-test_e_2452618', de:'de/mountains/gastro-events/events/Anavon-Skitest_e_2452618'}},
+  {tag:'Madrisa', t:{en:'Stöckli ski test', de:'Stöckli Skitest'}, loc:'Madrisa', d:[['2027-01-09','2027-01-09','09:00','15:00'], ['2027-01-10','2027-01-10','09:00','15:00']],
+   sum:{en:'Test Stöckli skis for free on Madrisa, with advice from the experts.', de:'Stöckli Ski gratis auf der Madrisa testen, mit Beratung vom Fachpersonal.'},
+   body:{en:'Register on the mountain with your ID. First skis out 09:00, last 15:00, all back by 15:30. 2–3 runs per model; no reservations. Organised by Bardill Sport AG.', de:'Registrierung direkt am Berg mit Personalausweis. Erste Skiausgabe 9:00, letzte 15:00, Rückgabe bis 15:30. 2–3 Abfahrten pro Modell, keine Reservationen. Organisiert durch Bardill Sport AG.'},
+   url:{en:'en/mountains/gastro-events/events/Stockli-ski-test_e_1276217', de:'de/mountains/gastro-events/events/Stoeckli-Skitest_e_1276217'}},
+  {tag:'Madrisa', t:{en:'Fun on the slopes at sunrise', de:'Pistenspass bei Sonnenaufgang'}, loc:'Madrisa valley station', d:['2027-01-29','2027-02-05','2027-02-12','2027-02-19','2027-02-26','2027-03-05','2027-03-12'].map(x => [x, x, '07:00', '10:00']),
+   sum:{en:'First tracks on untouched slopes at sunrise, then breakfast at the Madrisa-Alp.', de:'Erste Spuren auf unberührten Pisten bei Sonnenaufgang, danach Frühstück in der Madrisa-Alp.'},
+   body:{en:'Meet 07:00 at the Madrisa valley station, ascent 07:15 with the Schaffürggli chairlift, breakfast 08:15–10:00 at the Madrisa-Alp (Albeina Stuba). For confident skiers on red runs; valid lift ticket needed. Adults and youths CHF 27, children 6–12 CHF 17, 4–5 CHF 7, under 4 CHF 5. Book by 12:00 the day before: info@madrisa.ch or +41 81 410 21 70. Minimum 8 people; runs only if weather and avalanche conditions allow.',
+     de:'Treffpunkt 7:00 Talstation Madrisa, Bergfahrt 7:15 mit der Sesselbahn Schaffürggli, Frühstück 08:15–10:00 in der Madrisa-Alp (Albeina Stuba). Sicheres Fahren auf roten Pisten, gültiges Bergbahnticket nötig. Erwachsene und Jugendliche CHF 27, Kinder 6–12 CHF 17, 4–5 CHF 7, bis 3 CHF 5. Anmeldung bis 12:00 am Vortag: info@madrisa.ch oder +41 81 410 21 70. Mindestens 8 Personen; findet nur bei geeignetem Wetter und Lawinensituation statt.'},
+   url:{en:'en/mountains/gastro-events/events/Fun-on-the-slopes-at-sunrise_e_13306', de:'de/mountains/gastro-events/events/Pistenspass-bei-Sonnenaufgang_e_13306'}},
+  {tag:'Madrisa', t:{en:'Hanna & Snowli day', de:'Hanna & Snowli Tag'}, loc:'Madrisa-Land', d:[['2027-02-28','2027-02-28','14:00','16:00']],
+   sum:{en:'A day in the snow with Hanna and Snowli for kids: dance, photos and a ski run together.', de:'Mit Hanna und Snowli einen tollen Tag im Schnee erleben: Tanz, Foto und gemeinsame Abfahrt.'},
+   body:{en:'14:00 meeting point in Madrisa-Land: Snowli dance and a run down together, with the ski schools Klosters and Saas. Say the code word “Hanna&Snowli” with a children’s menu at the Madrisa-Alp for a small surprise.', de:'14:00 Treffpunkt im Madrisa-Land: Snowli-Tanz und gemeinsame Abfahrt, mit den Skischulen Klosters und Saas. Beim Kauf eines Kindermenüs an der Kasse der Madrisa-Alp das Codewort «Hanna&Snowli» sagen und eine kleine Überraschung erhalten.'},
+   url:{en:'en/mountains/gastro-events/events/Hanna-Snowli-day_e_2452581', de:'de/mountains/gastro-events/events/Hanna-Snowli-Tag_e_2452581'}},
+].filter(e => EV_CFG.mtn.includes(e.tag));
+let evData = null, evDay = 0, evOnly = '';
+const mtnItems = () => MTN_EVENTS.map(e => ({t: e.t[evLang()], loc: e.loc, url: DKM_EV + e.url[evLang()], sum: e.sum[evLang()], body: e.body[evLang()], d: e.d, tag: e.tag, src: 'Davos Klosters Mountains'}));
 async function loadEvents(force) {
-  const k = 'events2:' + evLang();
+  const k = EV_CFG.key + 'events3:' + evLang();
   const c = store.get(k, 60 * 60000);
-  if (c && !force) { evData = c.d; fresh.events = c.t; renderEvents(); return; }
+  if (c && !force) { evData = c.d.concat(mtnItems()); fresh.events = c.t; renderEvents(); return; }
+  let feed = null;
   try {
     const r = await fetch(EVENTS[evLang()]); if (!r.ok) throw new Error(r.status);
     const block = ((await r.json()).content || []).find(x => x.type === 'spotsanity_eventlist');
-    evData = (block?.content?.items || []).filter(i => KLO_RE.test(i.infoLocation || '')).map(i => ({t: i.title, loc: i.infoLocation, url: 'https://www.davos.ch' + i.slug,
-      sum: String(i.summary || '').trim(), img: i.images?.[0]?.publicUrl || '',
+    feed = (block?.content?.items || []).filter(i => EV_CFG.re.test(i.infoLocation || '') || (EV_CFG.mtnRe && EV_CFG.mtnRe.test(i.title + ' ' + (i.summary || '')))).map(i => ({t: i.title, loc: i.infoLocation, url: 'https://www.davos.ch' + i.slug, api: 'https://api.davos.ch' + i.slug,
+      sum: String(i.summary || '').trim(), img: i.images?.[0]?.publicUrl || '', top: i.isTopEvent, src: 'davos.ch',
+      tag: EV_CFG.mtnRe && EV_CFG.mtnRe.test(i.title + ' ' + (i.summary || '')) ? (i.title + ' ' + i.summary).match(EV_CFG.mtnRe)[0].replace(/^./, x => x.toUpperCase()) : '',
       d: (i.cleanDates || []).map(x => [x.startDate, x.endDate || x.startDate, x.allDay ? '' : x.startTime || '', x.allDay ? '' : x.endTime || ''])}));
-    store.set(k, evData); mark('events');
-  } catch (e) {
-    const o = store.get(k); if (o) evData = o.d;
-    else { $('#evList').innerHTML = `<p class="muted">${esc(t('Events not reachable right now.'))} ${srcLink(SRC.events, t('All events (Davos Klosters)'))}</p>`; return; }
-  }
+    store.set(k, feed); mark('events');
+  } catch (e) { feed = store.get(k)?.d || null; }
+  if (!feed && !MTN_EVENTS.length) { $('#evList').innerHTML = `<p class="muted">${esc(t('Events not reachable right now.'))} ${srcLink(SRC.events, t('All events (Davos Klosters)'))}</p>`; return; }
+  evData = (feed || []).concat(mtnItems());
+  if (!feed) $('#evList').insertAdjacentHTML('beforebegin', `<p class="muted">${esc(t('Events not reachable right now.'))}</p>`);
   renderEvents();
 }
 function eventsOn(date) {
   const out = [];
-  for (const e of evData || []) { const hit = e.d.find(([s, en]) => s <= date && date <= en); if (hit) out.push({e, s: hit[0], en: hit[1], st: hit[2], et: hit[3]}); }
+  (evData || []).forEach((e, ix) => { if (evOnly && e.tag !== evOnly) return; const hit = e.d.find(([s, en]) => s <= date && date <= en); if (hit) out.push({e, ix, s: hit[0], en: hit[1], st: hit[2], et: hit[3]}); });
   return out.sort((a, b) => (a.st || '99') < (b.st || '99') ? -1 : (a.st || '99') > (b.st || '99') ? 1 : a.e.t.localeCompare(b.e.t));
 }
 const shortDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString(LOC(), {day:'numeric', month:'short', timeZone:'UTC'});
+const longDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString(LOC(), {weekday:'short', day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
+const timeTxt = (st, et) => st ? st + (et && et !== st ? '–' + et : '') : t('All day');
+const tagHtml = tg => tg ? `<span class="evtag">${esc(tg)}</span>` : '';
 function renderEvents() {
   if (!evData) return;
+  const tags = [...new Set(evData.map(e => e.tag).filter(Boolean))];
+  $('#evFilter').innerHTML = tags.length ? [['', t('All')], ...tags.map(x => [x, x])].map(([v, l]) => `<button type="button" data-tag="${esc(v)}" aria-pressed="${evOnly === v}">${esc(l)}</button>`).join('') : '';
   const days = Array.from({length: 14}, (_, n) => { const ms = Date.now() + n * 86400000, date = zDate(ms);
     return {n, date, lab: n === 0 ? t('Today') : n === 1 ? t('Tomorrow') : new Date(ms).toLocaleDateString(LOC(), {weekday:'short', day:'numeric', timeZone: TZ}), count: eventsOn(date).length}; });
   $('#evDays').innerHTML = days.map(d => `<button type="button" data-day="${d.n}" aria-pressed="${d.n === evDay}">${esc(d.lab)} <small>${d.count}</small></button>`).join('');
   const list = eventsOn(days[evDay].date);
-  $('#evList').innerHTML = list.length ? `<ul class="evl">${list.map(({e, s, en, st, et}) => `<li>
-      <div class="evt">${st ? esc(st + (et && et !== st ? '–' + et : '')) : esc(t('All day'))}${s !== en ? `<small>${esc(t('until {d}', {d: shortDate(en)}))}</small>` : ''}</div>
-      <div class="evb"><a href="${esc(e.url)}" target="_blank" rel="noopener"><b>${esc(e.t)}</b> ↗</a>${e.sum ? `<p>${esc(e.sum)}</p>` : ''}<small>${esc(e.loc)}</small></div>
-      ${e.img ? `<img loading="lazy" alt="" src="${esc(e.img + (e.img.includes('?') ? '&' : '?') + 'w=192&h=144&fit=crop')}">` : '<span></span>'}</li>`).join('')}</ul>`
+  let html = list.length ? `<ul class="evl">${list.map(({e, ix, s, en, st, et}) => `<li><button type="button" class="evrow" data-ev="${ix}">
+      <span class="evt">${esc(timeTxt(st, et))}${s !== en ? `<small>${esc(t('until {d}', {d: shortDate(en)}))}</small>` : ''}</span>
+      <span class="evb"><b>${esc(e.t)}</b> ${tagHtml(e.tag)}${e.sum ? `<span class="evs">${esc(e.sum)}</span>` : ''}<small>${esc(e.loc)}</small></span>
+      ${e.img ? `<img loading="lazy" alt="" src="${esc(e.img + (e.img.includes('?') ? '&' : '?') + 'w=192&h=144&fit=crop')}">` : '<span class="noimg"></span>'}</button></li>`).join('')}</ul>`
     : `<p class="muted">${esc(t('Nothing listed for this day.'))}</p>`;
+  // what's coming further out on the mountain, so it isn't hidden behind the 14-day strip
+  const later = evData.filter(e => e.src !== 'davos.ch' && (!evOnly || e.tag === evOnly)).map((e, k) => ({e, ix: evData.indexOf(e), next: e.d.map(x => x[0]).find(x => x > days[13].date)})).filter(x => x.next && !e_in14(x.e, days));
+  if (later.length) html += `<h3 class="sub">${esc(t('Later this season'))}</h3><ul class="evl">${later.map(({e, ix, next}) => `<li><button type="button" class="evrow" data-ev="${ix}"><span class="evt">${esc(shortDate(next))}</span><span class="evb"><b>${esc(e.t)}</b> ${tagHtml(e.tag)}<small>${esc(e.loc)}</small></span><span class="noimg"></span></button></li>`).join('')}</ul>`;
+  $('#evList').innerHTML = html;
   $('#evLangNote').hidden = lang !== 'fr';
   const today = days[0].count;
-  chip('events', today ? t(today === 1 ? '1 event in Klosters today' : '{n} events in Klosters today', {n: today}) : '', '');
+  chip('events', today ? t(today === 1 ? EV_CFG.chip1 : EV_CFG.chipN, {n: today}) : '', '');
 }
+const e_in14 = (e, days) => e.d.some(([s, en]) => s <= days[13].date && en >= days[0].date);
 $('#evDays').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b) { evDay = +b.dataset.day; renderEvents(); } });
+$('#evFilter').addEventListener('click', e => { const b = e.target.closest('[data-tag]'); if (b) { evOnly = b.dataset.tag; renderEvents(); } });
+
+// modal: everything we know about the event, all upcoming dates, and the source page
+const detCache = {};
+async function evDetail(e) {
+  if (!e.api) return null;
+  if (detCache[e.api]) return detCache[e.api];
+  const r = await fetch(e.api); if (!r.ok) throw new Error(r.status);
+  const it = (((await r.json()).content || []).find(x => x.type === 'spotsanity_eventlist') || {}).content?.item; if (!it) return null;
+  const doc = new DOMParser().parseFromString(it.description || '', 'text/html');
+  const paras = [...doc.querySelectorAll('p, li')].map(p => p.textContent.trim()).filter(Boolean);
+  const c = it.eventContact || {};
+  return detCache[e.api] = {paras: paras.length ? paras : [doc.body.textContent.trim()].filter(Boolean), place: [c.locationText || c.title, c.street, c.fullAddress].filter(Boolean).join(', '),
+    phone: c.phone || c.mobile || '', email: c.email || '', web: c.website || '', urls: (it.eventUrls || []).map(u => ({href: u.url || u.link || u.href, label: u.title || u.label})).filter(u => u.href),
+    files: (it.files || []).map(f => ({href: f.publicUrl, label: f.properties?.title || 'PDF'})).filter(f => f.href)};
+}
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : (u && /^[\w.-]+\.[a-z]{2,}/i.test(u) ? 'https://' + u : '');
+async function openEvent(ix) {
+  const e = evData[ix]; if (!e) return;
+  const dlg = $('#evModal'), body = $('#evBody');
+  const today = zDate(Date.now());
+  const up = e.d.filter(([s, en]) => en >= today).slice(0, 30);
+  const draw = det => {
+    body.innerHTML = `${e.img ? `<img class="evhero" alt="" src="${esc(e.img + (e.img.includes('?') ? '&' : '?') + 'w=900&h=500&fit=crop')}">` : ''}
+      <h2 id="evTitle">${esc(e.t)} ${tagHtml(e.tag)}</h2>
+      <p class="muted">${esc(det?.place || e.loc)}</p>
+      ${det ? det.paras.map(p => `<p>${esc(p)}</p>`).join('') : e.body ? `<p>${esc(e.sum)}</p><p>${esc(e.body)}</p>` : e.sum ? `<p>${esc(e.sum)}</p>` : ''}
+      ${det === undefined && e.api ? `<p class="muted">${esc(t('Loading…'))}</p>` : ''}
+      ${det && (det.phone || det.email || det.web) ? `<p>${det.phone ? `<a href="tel:${esc(det.phone.replace(/[^\d+]/g, ''))}">${esc(det.phone)}</a> ` : ''}${det.email ? `<a href="mailto:${esc(det.email)}">${esc(det.email)}</a> ` : ''}${safeUrl(det.web) ? srcLink(safeUrl(det.web), det.web.replace(/^https?:\/\//, '')) : ''}</p>` : ''}
+      ${det ? [...det.urls, ...det.files].filter(u => safeUrl(u.href)).map(u => srcLink(safeUrl(u.href), u.label || t('More info'))).join(' ') : ''}
+      <h3 class="sub">${esc(up.length > 1 ? t('Upcoming dates') : t('Date'))}</h3>
+      <ul class="evdates">${up.map(([s, en, st, et]) => `<li><span>${esc(longDate(s))}${s !== en ? ' – ' + esc(longDate(en)) : ''}</span><span>${esc(timeTxt(st, et))}</span></li>`).join('') || `<li>${esc(t('No upcoming dates.'))}</li>`}</ul>
+      <p class="tt">${srcLink(e.url, t('Source: {s}', {s: e.src}))}</p>`;
+  };
+  draw(undefined);
+  if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+  if (e.api) { try { draw(await evDetail(e)); } catch (x) { draw(null); } } else draw(null);
+}
+$('#evList').addEventListener('click', e => { const b = e.target.closest('[data-ev]'); if (b) openEvent(+b.dataset.ev); });
+$('#evModal').addEventListener('click', e => { if (e.target === $('#evModal') || e.target.closest('[data-close]')) { $('#evModal').close ? $('#evModal').close() : $('#evModal').removeAttribute('open'); } });
 
 /* =========================================================
    6. Tabs, hash links, lazy loading, scheduler
