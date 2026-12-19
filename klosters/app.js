@@ -705,10 +705,10 @@ const renderCoop = renderShops;
    ========================================================= */
 const EVENTS = {en:'https://api.davos.ch/en/experience/events', de:'https://api.davos.ch/erleben/events'};
 const evLang = () => lang === 'de' ? 'de' : 'en';
-const KLO_RE = /klosters|serneus|saas|schlap+in|valnava|monbiel|selfranga|aeuja/i;
+const KLO_RE = /klosters|serneus|saas|schlap+in|monbiel|selfranga|aeuja/i;
 let evData = null, evDay = 0;
 async function loadEvents(force) {
-  const k = 'events:' + evLang();
+  const k = 'events2:' + evLang();
   const c = store.get(k, 60 * 60000);
   if (c && !force) { evData = c.d; fresh.events = c.t; renderEvents(); return; }
   try {
