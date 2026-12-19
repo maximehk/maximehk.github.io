@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 
@@ -42,6 +42,7 @@
     <button role="tab" id="t-weather" aria-controls="p-weather" data-tab="weather" type="button" data-i18n>Weather</button>
     <button role="tab" id="t-webcams" aria-controls="p-webcams" data-tab="webcams" type="button" data-i18n>Webcams</button>
     <button role="tab" id="t-travel" aria-controls="p-travel" data-tab="travel" type="button" data-i18n>Travel</button>
+    <button role="tab" id="t-events" aria-controls="p-events" data-tab="events" type="button" data-i18n>Events</button>
     <button role="tab" id="t-village" aria-controls="p-village" data-tab="village" type="button" data-i18n>Village</button>
   </div>
 </nav>
@@ -135,6 +136,18 @@
 </section>
 
 <!-- VILLAGE -->
+<!-- EVENTS -->
+<section class="panel" id="p-events" role="tabpanel" aria-labelledby="t-events" hidden>
+  <div class="band"><div class="wrap">
+    <h2 data-i18n>What's on in Klosters</h2>
+    <p class="tt"><a class="srcl" data-src="events" target="_blank" rel="noopener"><span data-i18n>All events (Davos Klosters)</span> ↗</a></p>
+    <p class="note" id="evLangNote" hidden data-i18n>Event titles and descriptions are in English: the Davos Klosters calendar has no French version.</p>
+    <div class="days" id="evDays" role="group" aria-label="Day" data-i18n-attr="aria-label"></div>
+    <div id="evList"><p class="muted" data-i18n>Loading…</p></div>
+    <details class="src"><summary data-i18n>Sources</summary><p data-i18n>The Davos Klosters tourism calendar, filtered to Klosters, Klosters Dorf, Serneus, Saas, Monbiel and Schlappin. Refreshed every hour.</p></details>
+  </div></div>
+</section>
+
 <section class="panel" id="p-village" role="tabpanel" aria-labelledby="t-village" hidden>
   <div class="band"><div class="wrap grid2">
     <div class="shops" id="shops"></div>
@@ -157,8 +170,8 @@
 
 <footer class="band foot"><div class="wrap" data-i18n>Static page; live data is fetched by your browser.</div></footer>
 
-<script src="i18n.js?v=16"></script>
+<script src="i18n.js?v=17"></script>
 <script src="extras.js?v=2" data-post="001PST_001125566"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

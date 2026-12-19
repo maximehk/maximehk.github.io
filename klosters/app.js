@@ -60,6 +60,7 @@ const SRC = {mapNord: 'https://www.siscontrol.ch/d001/sismap/davos-nord/2', mapS
 const srcOf = k => (SRCS[lang] && SRCS[lang][k]) || SRCS.en[k];
 ['hours','lifts','slopes','map'].forEach((k, i) => Object.defineProperty(SRC, k, {get: () => srcOf('base') + ['?active=operationTimes','?active=facilities','?active=slopes','?active=maps'][i]}));
 ['report','slf','meteo','cams'].forEach(k => Object.defineProperty(SRC, k, {get: () => srcOf(k)}));
+Object.defineProperty(SRC, 'events', {get: () => lang === 'de' ? 'https://www.davos.ch/erleben/events' : 'https://www.davos.ch/en/experience/events'});
 const srcLink = (url, label = 'Source') => `<a class="srcl" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
 const timetableUrl = (from, to, d) => { const p = new Intl.DateTimeFormat('de-CH', {timeZone: TZ, day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(d)).reduce((o, x) => (o[x.type] = x.value, o), {});
   return `https://search.ch/fahrplan/?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${p.day}.${p.month}.${p.year}&time=${p.hour}:${p.minute}`; };
@@ -71,9 +72,9 @@ const STALE = 15 * 60000;
 
 /* ---------- header chips (each jumps to its tab) ---------- */
 const CHIPS = {};
-const CHIP_ORDER = ['aval', 'wind', 'snow', 'train', 'coop'];
-const CHIP_GO = {aval:'mountain/snow', wind:'weather/meteo', snow:'weather/forecast', train:'travel', coop:'village'};
-const CHIP_SRC = {aval:'report', wind:'meteo', snow:'weather', train:'chipTrain', coop:''};
+const CHIP_ORDER = ['aval', 'wind', 'snow', 'train', 'coop', 'events'];
+const CHIP_GO = {aval:'mountain/snow', wind:'weather/meteo', snow:'weather/forecast', train:'travel', coop:'village', events:'events'};
+const CHIP_SRC = {aval:'report', wind:'meteo', snow:'weather', train:'chipTrain', coop:'', events:''};
 function chip(key, text, tone = '') { CHIPS[key] = text ? {text, tone} : null; renderChips(); }
 function renderChips() {
   $('#chips').innerHTML = CHIP_ORDER.filter(k => CHIPS[k]).map(k => {
@@ -700,9 +701,56 @@ async function renderShops() {
 const renderCoop = renderShops;
 
 /* =========================================================
+   5b. Events in Klosters: the Davos Klosters tourism calendar (DE or EN), filtered to Klosters' villages
+   ========================================================= */
+const EVENTS = {en:'https://api.davos.ch/en/experience/events', de:'https://api.davos.ch/erleben/events'};
+const evLang = () => lang === 'de' ? 'de' : 'en';
+const KLO_RE = /klosters|serneus|saas|schlap+in|valnava|monbiel|selfranga|aeuja/i;
+let evData = null, evDay = 0;
+async function loadEvents(force) {
+  const k = 'events:' + evLang();
+  const c = store.get(k, 60 * 60000);
+  if (c && !force) { evData = c.d; fresh.events = c.t; renderEvents(); return; }
+  try {
+    const r = await fetch(EVENTS[evLang()]); if (!r.ok) throw new Error(r.status);
+    const block = ((await r.json()).content || []).find(x => x.type === 'spotsanity_eventlist');
+    evData = (block?.content?.items || []).filter(i => KLO_RE.test(i.infoLocation || '')).map(i => ({t: i.title, loc: i.infoLocation, url: 'https://www.davos.ch' + i.slug,
+      sum: String(i.summary || '').trim(), img: i.images?.[0]?.publicUrl || '',
+      d: (i.cleanDates || []).map(x => [x.startDate, x.endDate || x.startDate, x.allDay ? '' : x.startTime || '', x.allDay ? '' : x.endTime || ''])}));
+    store.set(k, evData); mark('events');
+  } catch (e) {
+    const o = store.get(k); if (o) evData = o.d;
+    else { $('#evList').innerHTML = `<p class="muted">${esc(t('Events not reachable right now.'))} ${srcLink(SRC.events, t('All events (Davos Klosters)'))}</p>`; return; }
+  }
+  renderEvents();
+}
+function eventsOn(date) {
+  const out = [];
+  for (const e of evData || []) { const hit = e.d.find(([s, en]) => s <= date && date <= en); if (hit) out.push({e, s: hit[0], en: hit[1], st: hit[2], et: hit[3]}); }
+  return out.sort((a, b) => (a.st || '99') < (b.st || '99') ? -1 : (a.st || '99') > (b.st || '99') ? 1 : a.e.t.localeCompare(b.e.t));
+}
+const shortDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString(LOC(), {day:'numeric', month:'short', timeZone:'UTC'});
+function renderEvents() {
+  if (!evData) return;
+  const days = Array.from({length: 14}, (_, n) => { const ms = Date.now() + n * 86400000, date = zDate(ms);
+    return {n, date, lab: n === 0 ? t('Today') : n === 1 ? t('Tomorrow') : new Date(ms).toLocaleDateString(LOC(), {weekday:'short', day:'numeric', timeZone: TZ}), count: eventsOn(date).length}; });
+  $('#evDays').innerHTML = days.map(d => `<button type="button" data-day="${d.n}" aria-pressed="${d.n === evDay}">${esc(d.lab)} <small>${d.count}</small></button>`).join('');
+  const list = eventsOn(days[evDay].date);
+  $('#evList').innerHTML = list.length ? `<ul class="evl">${list.map(({e, s, en, st, et}) => `<li>
+      <div class="evt">${st ? esc(st + (et && et !== st ? '–' + et : '')) : esc(t('All day'))}${s !== en ? `<small>${esc(t('until {d}', {d: shortDate(en)}))}</small>` : ''}</div>
+      <div class="evb"><a href="${esc(e.url)}" target="_blank" rel="noopener"><b>${esc(e.t)}</b> ↗</a>${e.sum ? `<p>${esc(e.sum)}</p>` : ''}<small>${esc(e.loc)}</small></div>
+      ${e.img ? `<img loading="lazy" alt="" src="${esc(e.img + (e.img.includes('?') ? '&' : '?') + 'w=192&h=144&fit=crop')}">` : '<span></span>'}</li>`).join('')}</ul>`
+    : `<p class="muted">${esc(t('Nothing listed for this day.'))}</p>`;
+  $('#evLangNote').hidden = lang !== 'fr';
+  const today = days[0].count;
+  chip('events', today ? t(today === 1 ? '1 event in Klosters today' : '{n} events in Klosters today', {n: today}) : '', '');
+}
+$('#evDays').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b) { evDay = +b.dataset.day; renderEvents(); } });
+
+/* =========================================================
    6. Tabs, hash links, lazy loading, scheduler
    ========================================================= */
-const TABS = ['mountain', 'weather', 'webcams', 'travel', 'village'];
+const TABS = ['mountain', 'weather', 'webcams', 'travel', 'events', 'village'];
 const OLD = {sos:['mountain','sos'], post:['village','posts'], skimaps:['mountain','skimaps'], lifts:['mountain','liftsTitle'], cams:['webcams'], snow:['mountain','snow'], forecast:['weather','forecast'], meteo:['weather','meteo'], trains:['travel'],  coop:['village']};
 let current = 'mountain';
 const opened = {};
@@ -721,6 +769,7 @@ function setTab(name, section, fromHash) {
   // lazy: first open of a tab loads its data
   if (name === 'webcams' && !opened.webcams) { opened.webcams = 1; renderCams(); }
   if (name === 'travel') { opened.travel = 1; loadTrains(); if (seg === 'home') loadDrive(); }
+  if (name === 'events' && !opened.events) { opened.events = 1; loadEvents(); }
   if (section) requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({block:'start'}));
   else if (!fromHash || location.hash) { const top = $('.top').offsetHeight; if (window.scrollY > top) window.scrollTo({top}); }
 }
@@ -745,6 +794,7 @@ const JOBS = [
   {k:'chipTrain', every: 3 * 60000, run: loadChipTrain, when: () => current !== 'travel' || seg !== 'local'},
   {k:'trains', every: 60000, run: loadTrains, when: () => current === 'travel'},
   {k:'cams', every: 5 * 60000, run: renderCams, when: () => current === 'webcams'},
+  {k:'events', every: 60 * 60000, run: () => loadEvents(true)},
 ];
 function tick() {
   if (document.hidden) return;
@@ -776,6 +826,7 @@ function setLang(l) {
   if (lastRep) renderReport(lastRep);
   loadWeather(); loadMeteo(); renderCoop(); renderHero();
   if (opened.webcams) renderCams();
+  loadEvents();
   $('#localTrains').innerHTML = ''; $('#longTrains').innerHTML = '';
   if (current === 'travel') loadTrains(); else loadChipTrain();
   renderChips();
@@ -785,4 +836,5 @@ $('.langs').addEventListener('click', e => { const b = e.target.closest('[data-l
 applyStatic();
 fromHash(); renderCoop(); loadReport(); loadWeather(); loadMeteo(); renderHero();
 if (current !== 'travel') loadChipTrain();
+if (current !== 'events') setTimeout(() => { if (!evData) loadEvents(); }, 3000); // for the header chip
 }

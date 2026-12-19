@@ -322,3 +322,16 @@ h3 small .srcl{margin-left:8px}
 .sosn li:not(.big)>a{background:transparent;color:var(--red);border:2px solid var(--red);font-size:18px;min-height:44px}
 .sosn span{font-size:14px}
 .chips button{max-width:100%;white-space:normal;text-align:left}
+/* events tab */
+.tabrow{grid-template-columns:repeat(6,minmax(0,1fr));max-width:900px}
+@media(max-width:420px){.tabrow button{font-size:12px;padding:0 1px}}
+.days{display:flex;gap:8px;overflow-x:auto;padding:6px 0 12px;scrollbar-width:thin}
+.days button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;min-height:40px;padding:0 14px;font:500 14px Inter,sans-serif;cursor:pointer}
+.days button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.days small{opacity:.75;margin-left:2px}
+.evl{list-style:none;margin:0;padding:0}
+.evl li{display:grid;grid-template-columns:96px minmax(0,1fr) 96px;gap:14px;padding:14px 0;border-top:1px solid var(--line);align-items:start}
+.evt{font-weight:600;font-variant-numeric:tabular-nums}.evt small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.evb a{color:var(--ink);text-decoration:none}.evb a:hover b{text-decoration:underline}.evb p{margin:3px 0;font-size:14px;color:var(--muted)}.evb small{color:var(--muted);font-size:13px}
+.evl img{width:96px;height:72px;object-fit:cover;border-radius:8px;background:var(--line)}
+@media(max-width:600px){.evl li{grid-template-columns:76px minmax(0,1fr)}.evl li>img,.evl li>span:last-child{display:none}}

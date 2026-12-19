@@ -175,3 +175,10 @@ if (window.I18N.pl) Object.assign(window.I18N.pl, {'Post offices': 'Poczta'}); i
     Object.assign(d, Object.fromEntries(Object.entries(NEW[l] || {}).filter(([k]) => !d[k])));
   }
 })();
+Object.assign(window.I18N.de, {'Events': 'Events', "What's on in Klosters": 'Was läuft in Klosters', 'All events (Davos Klosters)': 'Alle Events (Davos Klosters)', 'All day': 'Ganztägig', 'until {d}': 'bis {d}',
+  'Nothing listed for this day.': 'Für diesen Tag ist nichts eingetragen.', '1 event in Klosters today': '1 Event heute in Klosters', '{n} events in Klosters today': '{n} Events heute in Klosters', 'Events not reachable right now.': 'Events gerade nicht erreichbar.', 'Day': 'Tag',
+  'The Davos Klosters tourism calendar, filtered to Klosters, Klosters Dorf, Serneus, Saas, Monbiel and Schlappin. Refreshed every hour.': 'Der Veranstaltungskalender von Davos Klosters Tourismus, gefiltert auf Klosters, Klosters Dorf, Serneus, Saas, Monbiel und Schlappin. Stündlich aktualisiert.'});
+Object.assign(window.I18N.fr, {'Events': 'Agenda', "What's on in Klosters": 'Agenda de Klosters', 'All events (Davos Klosters)': 'Tous les événements (Davos Klosters)', 'All day': 'Toute la journée', 'until {d}': 'jusqu’au {d}',
+  'Nothing listed for this day.': 'Rien de prévu ce jour-là.', '1 event in Klosters today': '1 événement à Klosters aujourd’hui', '{n} events in Klosters today': '{n} événements à Klosters aujourd’hui', 'Events not reachable right now.': 'Agenda indisponible pour le moment.', 'Day': 'Jour',
+  'Event titles and descriptions are in English: the Davos Klosters calendar has no French version.': 'Titres et descriptions en anglais : le calendrier de Davos Klosters n’existe pas en français.',
+  'The Davos Klosters tourism calendar, filtered to Klosters, Klosters Dorf, Serneus, Saas, Monbiel and Schlappin. Refreshed every hour.': 'Le calendrier de Davos Klosters Tourisme, filtré sur Klosters, Klosters Dorf, Serneus, Saas, Monbiel et Schlappin. Mis à jour toutes les heures.'});
