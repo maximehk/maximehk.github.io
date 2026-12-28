@@ -370,3 +370,4 @@ h3 small .srcl{margin-left:8px}
 .mode{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;color:#fff}
 .mode svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .mode.train{background:#c60018}.mode.bus{background:#f2b705;color:#1a1a1a}
+details.conn[hidden],[hidden]{display:none!important}
