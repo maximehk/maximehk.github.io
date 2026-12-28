@@ -538,8 +538,18 @@ function clip(body, keep = 2) {
   b.addEventListener('click', () => { open ? MORE_OPEN.delete(key) : MORE_OPEN.add(key); body.querySelector('.morebtn')?.remove(); rows.slice(keep).forEach(r => { r.hidden = open; }); clip(body, keep); });
   body.appendChild(b);
 }
+const MODE_SVG = {
+  train: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8.5 21 10 17M15.5 21 14 17"/><circle cx="9" cy="13.5" r=".9"/><circle cx="15" cy="13.5" r=".9"/></svg>',
+  bus: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 18v2.5M16 18v2.5M8 6.5h8"/><circle cx="8" cy="14" r=".9"/><circle cx="16" cy="14" r=".9"/></svg>',
+};
+const modeBadge = m => `<span class="mode ${m}" title="${esc(t(m === 'bus' ? 'Bus' : 'Train'))}">${MODE_SVG[m]}</span>`;
+function setMode(route, cs) {
+  const cats = cs.flatMap(c => (c.sections || []).filter(x => x.journey).map(x => /^(B|NFB|BUS|KB)$/i.test(x.journey.category || '') ? 'bus' : 'train'));
+  const ms = [...new Set(cats)];
+  const el = route.querySelector('.modes'); if (el && ms.length) el.innerHTML = ms.sort().reverse().map(modeBadge).join('');
+}
 async function renderRoutes(box, list, want, long) {
-  if (!box.children.length) box.innerHTML = list.map(([f, to]) => `<div class="route"><h3>${esc(ST[f][1])} → ${esc(ST[to][1])}</h3><div class="body muted">${esc(t('Loading…'))}</div></div>`).join('');
+  if (!box.children.length) box.innerHTML = list.map(([f, to]) => `<div class="route"><h3><span class="modes"></span>${esc(ST[f][1])} → ${esc(ST[to][1])}</h3><div class="body muted">${esc(t('Loading…'))}</div></div>`).join('');
   await Promise.all(list.map(async ([f, to], i) => {
     const body = box.children[i].querySelector('.body');
     const openIdx = [...body.querySelectorAll('details.conn')].findIndex(d => d.open);
@@ -549,6 +559,7 @@ async function renderRoutes(box, list, want, long) {
       body.innerHTML = cs.length ? cs.map(c => connRow(c, long)).join('') : `<p class="muted">${esc(t('No trains found.'))}</p>`;
       if (openIdx >= 0 && body.querySelectorAll('details.conn')[openIdx]) body.querySelectorAll('details.conn')[openIdx].open = true;
       clip(body);
+      setMode(box.children[i], cs);
       if (f === 'dorf' && to === 'platz' && cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inShort(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); }
     } catch (e) {
       body.className = 'body muted';
