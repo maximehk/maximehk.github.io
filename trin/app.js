@@ -487,6 +487,18 @@ function connRow(c, long) {
     <ol class="legs">${legs(c)}</ol><p class="tt legsrc">${srcLink(timetableUrl(c.from.station.name, c.to.station.name, c.from.departure), t('Full timetable (search.ch)'))}</p></details>`;
 }
 const routeName = k => k === 'home' ? ST.home[1] : SHORT[k];
+/* show the first two departures per route; the rest behind a "more" button that stays open across refreshes */
+const MORE_OPEN = new Set();
+function clip(body, keep = 2) {
+  const rows = [...body.querySelectorAll(':scope > details.conn')], key = body.parentElement?.querySelector('h3')?.textContent || '';
+  if (rows.length <= keep) return;
+  const open = MORE_OPEN.has(key);
+  rows.slice(keep).forEach(r => { r.hidden = !open; });
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'morebtn';
+  b.textContent = open ? t('Show fewer') : t('Show {n} more', {n: rows.length - keep});
+  b.addEventListener('click', () => { open ? MORE_OPEN.delete(key) : MORE_OPEN.add(key); body.querySelector('.morebtn')?.remove(); rows.slice(keep).forEach(r => { r.hidden = open; }); clip(body, keep); });
+  body.appendChild(b);
+}
 async function renderRoutes(box, list, want, long) {
   if (!box.children.length) box.innerHTML = list.map(([f, to, mode]) => `<div class="route"><h3>${esc(routeName(f))} → ${esc(routeName(to))} </h3><div class="body muted">${esc(t('Loading…'))}</div></div>`).join('');
   await Promise.all(list.map(async ([f, to, mode], i) => {
@@ -497,6 +509,7 @@ async function renderRoutes(box, list, want, long) {
       body.className = 'body';
       body.innerHTML = cs.length ? cs.map(c => connRow(c, long)).join('') : `<p class="muted">${esc(t('No connections found.'))}</p>`;
       if (openIdx >= 0 && body.querySelectorAll('details.conn')[openIdx]) body.querySelectorAll('details.conn')[openIdx].open = true;
+      clip(body);
       if (f === 'trin' && to === 'flims' && cs[0]) chipBus(cs[0]);
     } catch (e) {
       body.className = 'body muted';

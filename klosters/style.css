@@ -372,3 +372,5 @@ h3 small .srcl{margin-left:8px}
 .seg.from button{flex:1 1 auto;min-width:0;white-space:nowrap;padding:0 10px;font-size:14px}
 .seg.from .near{flex:0 0 auto;justify-content:center}
 @media(max-width:420px){.seg.from button{padding:0 7px;font-size:13px}.seg.from .near span{display:none}}
+.morebtn{display:block;width:100%;margin:6px 0 0;min-height:40px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--blue);font:600 14px Inter,sans-serif;cursor:pointer}
+.route details.conn summary{padding-block:8px}

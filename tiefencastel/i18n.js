@@ -237,3 +237,5 @@ if (window.I18N.pl) Object.assign(window.I18N.pl, {'Post offices': 'Poczta'}); i
   }
 })();
 Object.assign(window.I18N.de, {'Cams': 'Webcams'}); Object.assign(window.I18N.fr, {'Cams': 'Webcams'}); if (window.I18N.pl) window.I18N.pl['Cams'] = 'Kamery'; if (window.I18N.ro) window.I18N.ro['Cams'] = 'Camere';
+Object.assign(window.I18N.de, {'Show {n} more': '{n} weitere anzeigen', 'Show fewer': 'Weniger anzeigen'}); Object.assign(window.I18N.fr, {'Show {n} more': 'Afficher {n} de plus', 'Show fewer': 'Afficher moins'});
+if (window.I18N.pl) Object.assign(window.I18N.pl, {'Show {n} more': 'Pokaż jeszcze {n}', 'Show fewer': 'Pokaż mniej'}); if (window.I18N.ro) Object.assign(window.I18N.ro, {'Show {n} more': 'Arată încă {n}', 'Show fewer': 'Arată mai puține'});
