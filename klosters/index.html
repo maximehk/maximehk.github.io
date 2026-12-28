@@ -17,7 +17,7 @@
 <meta name="theme-color" content="#0e1419">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 
@@ -115,15 +115,17 @@
 <!-- TRAVEL -->
 <section class="panel" id="p-travel" role="tabpanel" aria-labelledby="t-travel" hidden>
   <div class="band"><div class="wrap">
-    <div class="seg" role="group" aria-label="Which trips" data-i18n-attr="aria-label">
-      <button type="button" id="seg-local" data-seg="local" aria-pressed="true" data-i18n>Local</button>
+    <div class="seg from" role="group" aria-label="Where are you?" data-i18n-attr="aria-label">
+      <button type="button" data-seg="platz" aria-pressed="true">Klosters Platz</button>
+      <button type="button" data-seg="mad" aria-pressed="false">Madrisa</button>
       <button type="button" id="seg-home" data-seg="home" aria-pressed="false">Home</button>
+      <button type="button" class="near" id="nearBtn" title="Use my location" data-i18n-attr="title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg><span data-i18n>Nearest</span></button>
     </div>
+    <p class="note" id="nearNote" aria-live="polite"></p>
     <div id="s-local">
-      <div class="routes" id="localTrains"></div>
-      <h3 class="car-h" data-i18n>Bus 235 to the Madrisa lift</h3>
       <div class="routes" id="busLines"></div>
-      <p class="note" data-i18n>Trains only. Between Klosters Dorf and Platz, buses 231 and 235 run in between the hourly train. Tap a train for platforms.</p>
+      <div class="routes" id="localTrains"></div>
+      <p class="note" data-i18n>Madrisa: the bus stop and Klosters Dorf station are next to the valley station. Tap a connection for stops, platforms and changes.</p>
     </div>
     <div id="s-home" hidden>
       <form class="homeset" id="homeForm" autocomplete="off">
@@ -184,10 +186,10 @@
 
 <footer class="band foot"><div class="wrap" data-i18n>Static page; live data is fetched by your browser.</div></footer>
 
-<script src="i18n.js?v=19"></script>
+<script src="i18n.js?v=20"></script>
 <script src="extras.js?v=2" data-post="001PST_001125566"></script>
 <script>document.querySelector('.places').addEventListener('click', e => { const a = e.target.closest('a'); if (a && !a.hasAttribute('aria-current')) a.href = a.getAttribute('href').split('#')[0] + location.hash; });</script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 <!-- Cloudflare Web Analytics: cookie-free visit counts -->
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "33adf2579daa4283bd8e0b19b5726cb3"}'></script>
 </body>

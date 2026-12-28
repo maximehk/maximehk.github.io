@@ -494,7 +494,13 @@ function renderMeteo(d) {
    ========================================================= */
 const ST = {dorf:['8509067','Klosters Dorf'], platz:['8509068','Klosters Platz'], davos:['8509072','Davos Dorf']};
 const LOCAL = [['dorf','platz'], ['platz','dorf'], ['platz','davos'], ['davos','platz']];
-const LONG = [['platz','home'], ['home','platz']];
+const LONG = [['home','platz']];
+// Travel is organised by where you are: Klosters Platz, the Madrisa valley station (= Klosters Dorf station, 100 m apart) or home.
+const ORIGINS = {
+  platz: {n:'Klosters Platz', lat:46.8690, lon:9.8812, bus:[0], pairs:[['platz','dorf'], ['platz','davos'], ['platz','home']]},
+  mad: {n:'Madrisa', lat:46.8844, lon:9.8759, bus:[1], pairs:[['dorf','platz'], ['dorf','davos'], ['dorf','home']]},
+  home: {n:'Home', bus:[], pairs:LONG},
+};
 const durMin = s => { const m = /(\d+)d(\d+):(\d+)/.exec(s || ''); return m ? (+m[1]) * 1440 + (+m[2]) * 60 + (+m[3]) : null; };
 const depTime = c => new Date((c.from.prognosis && c.from.prognosis.departure) || c.from.departure);
 const lineName = j => { const cat = j.category || '', num = String(j.number || ''); return num && num.length <= 2 ? cat + num : cat; };
@@ -538,7 +544,7 @@ async function renderRoutes(box, list, want, long) {
     try {
       const cs = await connections(f, to, want);
       body.className = 'body';
-      body.innerHTML = cs.length ? cs.map(c => connRow(c, long)).join('') : `<p class="muted">${esc(t('No trains found.'))}</p>`;
+      body.innerHTML = cs.length ? cs.map(c => connRow(c, long || f === 'home' || to === 'home')).join('') : `<p class="muted">${esc(t('No trains found.'))}</p>`;
       if (openIdx >= 0 && body.querySelectorAll('details.conn')[openIdx]) body.querySelectorAll('details.conn')[openIdx].open = true;
       if (f === 'dorf' && to === 'platz' && cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inShort(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); }
     } catch (e) {
@@ -571,10 +577,12 @@ function busRow(b, x) {
     <ol class="legs">${stops.map(p => `<li>${esc(hhmm(p.departure || p.arrival))} ${esc(p.station.name)}</li>`).join('')}</ol>
     <p class="tt legsrc">${srcLink(timetableUrl(b.fromN, b.toN, s.stop.departure), t('Full timetable (search.ch)'))}</p></details>`;
 }
-async function renderBus() {
+async function renderBus(idx) {
   const box = $('#busLines'); if (!box) return;
-  if (!box.children.length) box.innerHTML = BUS235.map(b => `<div class="route"><h3>${esc(t(b.label))} <small>${esc(t('Bus {n}', {n: 235}))}</small></h3><div class="body muted">${esc(t('Loading…'))}</div></div>`).join('');
-  await Promise.all(BUS235.map(async (b, i) => {
+  const list = idx.map(i => BUS235[i]);
+  if (!list.length) { box.innerHTML = ''; return; }
+  if (!box.children.length) box.innerHTML = list.map(b => `<div class="route"><h3>${esc(t(b.label))} <small>${esc(t('Bus {n}', {n: 235}))}</small></h3><div class="body muted">${esc(t('Loading…'))}</div></div>`).join('');
+  await Promise.all(list.map(async (b, i) => {
     const body = box.children[i].querySelector('.body');
     const openIdx = [...body.querySelectorAll('details.conn')].findIndex(d => d.open);
     try {
@@ -585,19 +593,62 @@ async function renderBus() {
     } catch (e) { body.className = 'body muted'; body.innerHTML = esc(t('Timetable not reachable right now.')); }
   }));
 }
-let seg = 'local';
+let seg = (() => { try { const o = JSON.parse(localStorage.getItem('fromStop') || 'null'); return o && ORIGINS[o.k] ? o.k : 'platz'; } catch (e) { return 'platz'; } })();
 function loadTrains() {
-  if (seg === 'local') { renderBus(); return renderRoutes($('#localTrains'), LOCAL, 3, false); }
-  if (!home) return;
-  return renderRoutes($('#longTrains'), LONG, 3, true);
+  const O = ORIGINS[seg];
+  if (seg === 'home') { if (!home) return; return renderRoutes($('#longTrains'), O.pairs, 3, true); }
+  renderBus(O.bus);
+  return renderRoutes($('#localTrains'), O.pairs.filter(([f, to]) => ST[f] && ST[to]), 3, false);
 }
-function setSeg(s, quiet) {
-  seg = s;
-  $$('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.seg === s)));
-  $('#s-local').hidden = s !== 'local'; $('#s-home').hidden = s !== 'home';
+function setSeg(s, quiet, auto) {
+  if (s === 'local') s = seg === 'home' ? 'platz' : seg;
+  if (!ORIGINS[s]) s = 'platz';
+  const changed = s !== seg; seg = s;
+  if (!auto && !quiet) { try { localStorage.setItem('fromStop', JSON.stringify({k: s, t: Date.now()})); } catch (e) {} }
+  $$('.seg [data-seg]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.seg === s)));
+  $('#s-local').hidden = s === 'home'; $('#s-home').hidden = s !== 'home';
+  if (changed) { $('#localTrains').innerHTML = ''; $('#busLines').innerHTML = ''; }
   if (!quiet) { history.replaceState(null, '', s === 'home' ? '#travel-home' : '#travel'); loadTrains(); if (s === 'home') loadDrive(); }
 }
-$('.seg').addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (b) setSeg(b.dataset.seg); });
+$('.seg').addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (b) { $('#nearNote').textContent = ''; setSeg(b.dataset.seg); } });
+
+/* ---------- "Nearest": pick the origin closest to the phone's location (asked only when tapped; reused if already allowed) ---------- */
+const km = (a, b, c, d) => { const R = 6371, r = x => x * Math.PI / 180, dl = r(c - a), dn = r(d - b);
+  return 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dn / 2) ** 2)); };
+async function homeCoord() {
+  if (!home) return null;
+  if (home.lat != null) return [home.lat, home.lon];
+  try {
+    const st = ((await (await fetch('https://transport.opendata.ch/v1/locations?type=station&query=' + encodeURIComponent(home.name))).json()).stations || []).find(x => x.id === home.id);
+    if (st && st.coordinate) { home.lat = st.coordinate.x; home.lon = st.coordinate.y; try { localStorage.setItem('homeStation', JSON.stringify(home)); } catch (e) {} return [home.lat, home.lon]; }
+  } catch (e) {}
+  return null;
+}
+function pickNearest(auto) {
+  const note = $('#nearNote');
+  if (!navigator.geolocation) { if (!auto) note.textContent = t('Location is not available on this device.'); return; }
+  if (!auto) note.textContent = t('Finding your location…');
+  navigator.geolocation.getCurrentPosition(async p => {
+    const {latitude: la, longitude: lo} = p.coords;
+    const cand = Object.entries(ORIGINS).filter(([, o]) => o.lat != null).map(([k, o]) => [k, km(la, lo, o.lat, o.lon)]);
+    const hc = await homeCoord(); if (hc) cand.push(['home', km(la, lo, hc[0], hc[1])]);
+    cand.sort((a, b) => a[1] - b[1]);
+    const [k, d] = cand[0], dist = d < 1 ? Math.round(d * 1000) + ' m' : (d < 10 ? d.toFixed(1) : Math.round(d)) + ' km';
+    if (k !== 'home' && d > 30) { note.textContent = t('You are {d} from Klosters.', {d: dist}) + (home ? '' : ' ' + t('Set a home station to see trips from there.')); return; }
+    note.textContent = t('Nearest stop: {s}, {d} away.', {s: k === 'home' ? home.name : t(ORIGINS[k].n), d: dist});
+    setSeg(k, false, auto);
+  }, err => { if (!auto) note.textContent = err.code === 1 ? t('Location permission was declined. Pick a stop instead.') : t('Could not get your location.'); },
+  {enableHighAccuracy: false, timeout: 10000, maximumAge: 300000});
+}
+$('#nearBtn').addEventListener('click', () => pickNearest(false));
+async function autoNearest() {
+  try {
+    const o = JSON.parse(localStorage.getItem('fromStop') || 'null');
+    if (o && Date.now() - o.t < 3 * 3600000) return;            // a stop chosen by hand in the last 3 h wins
+    const pm = navigator.permissions && await navigator.permissions.query({name: 'geolocation'});
+    if (pm && pm.state === 'granted') pickNearest(true);        // never prompt on its own
+  } catch (e) {}
+}
 
 /* ---------- car: Google Maps only on tap; Routes text line only with a key ---------- */
 $('#p-travel').addEventListener('click', e => {
@@ -631,6 +682,7 @@ async function loadDrive() {
 let home = (() => { try { const h = JSON.parse(localStorage.getItem('homeStation') || 'null'); return h && h.id && h.name ? h : null; } catch (e) { return null; } })();
 function renderHome() {
   $('#seg-home').textContent = home ? home.name : t('Home');
+  ST.mad = ST.mad || ['8582889', t('Madrisa')];
   $('#homeForm').hidden = !!home; $('#homeTrips').hidden = !home;
   if (!home) { delete ST.home; return; }
   ST.home = [home.id, home.name];
@@ -645,7 +697,8 @@ function setHome(h) {
   home = h;
   try { h ? localStorage.setItem('homeStation', JSON.stringify(h)) : localStorage.removeItem('homeStation'); } catch (e) {}
   renderHome();
-  if (h && current === 'travel' && seg === 'home') { loadTrains(); loadDrive(); }
+  $('#localTrains').innerHTML = '';
+  if (current === 'travel') { loadTrains(); if (h && seg === 'home') loadDrive(); }
   if (!h) { $('#homeQ').value = ''; $('#homeHits').innerHTML = ''; $('#homeQ').focus(); }
 }
 let homeTimer = 0;
@@ -657,12 +710,12 @@ $('#homeQ').addEventListener('input', () => {
     try {
       const r = await fetch('https://transport.opendata.ch/v1/locations?type=station&query=' + encodeURIComponent(q));
       const st = ((await r.json()).stations || []).filter(x => x.id && x.name && (x.icon === 'train' || !x.icon)).slice(0, 6);
-      $('#homeHits').innerHTML = st.length ? st.map(x => `<li><button type="button" data-id="${esc(x.id)}" data-name="${esc(x.name)}">${esc(x.name)}</button></li>`).join('') : `<li class="muted">${esc(t('No train station found.'))}</li>`;
+      $('#homeHits').innerHTML = st.length ? st.map(x => `<li><button type="button" data-id="${esc(x.id)}" data-name="${esc(x.name)}" data-lat="${esc(x.coordinate?.x ?? '')}" data-lon="${esc(x.coordinate?.y ?? '')}">${esc(x.name)}</button></li>`).join('') : `<li class="muted">${esc(t('No train station found.'))}</li>`;
     } catch (e) { $('#homeHits').innerHTML = `<li class="muted">${esc(t('Station search not reachable right now.'))}</li>`; }
   }, 300);
 });
 $('#homeForm').addEventListener('submit', e => { e.preventDefault(); const b = $('#homeHits button'); if (b) b.click(); });
-$('#homeHits').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) setHome({id: b.dataset.id, name: b.dataset.name}); });
+$('#homeHits').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) setHome({id: b.dataset.id, name: b.dataset.name, ...(b.dataset.lat ? {lat: +b.dataset.lat, lon: +b.dataset.lon} : {})}); });
 $('#homeChange').addEventListener('click', () => { const keep = home; setHome(null); $('#homeQ').placeholder = t('Currently {n} · type a new station', {n:keep.name}); });
 $('#homeForget').addEventListener('click', () => setHome(null));
 renderHome();
@@ -878,7 +931,7 @@ function setTab(name, section, fromHash) {
   if (!fromHash) history.replaceState(null, '', '#' + (name === 'travel' && seg === 'home' ? 'travel-home' : name));
   // lazy: first open of a tab loads its data
   if (name === 'webcams' && !opened.webcams) { opened.webcams = 1; renderCams(); }
-  if (name === 'travel') { opened.travel = 1; loadTrains(); if (seg === 'home') loadDrive(); }
+  if (name === 'travel') { opened.travel = 1; loadTrains(); if (seg === 'home') loadDrive(); if (!sub) autoNearest(); }
   if (name === 'events' && !opened.events) { opened.events = 1; loadEvents(); }
   if (section) requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({block:'start'}));
   else if (!fromHash || location.hash) { const top = $('.top').offsetHeight; if (window.scrollY > top) window.scrollTo({top}); }
@@ -901,7 +954,7 @@ const JOBS = [
   {k:'report', every: 10 * 60000, run: () => loadReport(true)},
   {k:'weather', every: 30 * 60000, run: () => loadWeather(true)},
   {k:'meteo', every: 10 * 60000, run: () => loadMeteo(true)},
-  {k:'chipTrain', every: 3 * 60000, run: loadChipTrain, when: () => current !== 'travel' || seg !== 'local'},
+  {k:'chipTrain', every: 3 * 60000, run: loadChipTrain, when: () => current !== 'travel' || seg !== 'mad'},
   {k:'trains', every: 60000, run: loadTrains, when: () => current === 'travel'},
   {k:'cams', every: 5 * 60000, run: renderCams, when: () => current === 'webcams'},
   {k:'events', every: 60 * 60000, run: () => loadEvents(true)},
