@@ -534,13 +534,19 @@ const durMin = s => { const m = /(\d+)d(\d+):(\d+)/.exec(s || ''); return m ? (+
 const depTime = c => new Date((c.from.prognosis && c.from.prognosis.departure) || c.from.departure);
 const lineName = j => { const cat = j.category || '', num = String(j.number || ''); return num && num.length <= 2 ? cat + num : cat; };
 
+// keep a departure on screen until 5 min after it should have left: buses are often a bit late
+const GRACE = 5 * 60000;
+const zStamp = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone: TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return {date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}`}; };
+const whenTxt = m => m > 0 ? t('in {d}', {d: inTxt(m)}) : m >= -1 ? t('now') : t('{n} min ago', {n: -m});
 async function connections(from, to, want) {
   const u = new URL('https://transport.opendata.ch/v1/connections');
-  const p = new URLSearchParams({from: ST[from][0], to: ST[to][0], limit: String(want + 2)});
+  const z = zStamp(Date.now() - GRACE);
+  const p = new URLSearchParams({from: ST[from][0], to: ST[to][0], limit: String(want + 4), date: z.date, time: z.time});
   p.append('transportations[]', 'train');
   u.search = p;
   const r = await fetch(u); if (!r.ok) throw new Error(r.status);
-  return ((await r.json()).connections || []).filter(c => depTime(c) - Date.now() >= 60000).slice(0, want);
+  return ((await r.json()).connections || []).filter(c => depTime(c) - Date.now() >= -GRACE).slice(0, want);
 }
 function legs(c) {
   return (c.sections || []).map(s => {
@@ -561,7 +567,7 @@ function connRow(c, long) {
   const meta = [long ? (c.transfers ? t(c.transfers === 1 ? '{n} change' : '{n} changes', {n:c.transfers}) + (via.length ? ' (' + via.join(', ') + ')' : '') : t('direct')) : ''].filter(Boolean).join(' · ');
   return `<details class="conn" data-dep="${depMs}"><summary>
     <div class="t">${esc(hhmm(dep))}${late > 0 ? `<span class="late">+${late}</span>` : ''}</div>
-    <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || t('Train'))}</b> <span class="in">${esc(inMin > SOON ? dayWord(depTime(c)) : t('in {d}', {d:inTxt(inMin)}))}</span><br><small>${c.from.platform ? esc(t('pl. {p}', {p:c.from.platform})) + ' → ' : ''}${esc(t('arr. {t}', {t:hhmm(c.to.arrival)}))}${meta ? ' · ' + esc(meta) : ''}</small></div>
+    <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || t('Train'))}</b> <span class="in${inMin < 0 ? ' past' : ''}">${esc(inMin > SOON ? dayWord(depTime(c)) : whenTxt(inMin))}</span><br><small>${c.from.platform ? esc(t('pl. {p}', {p:c.from.platform})) + ' → ' : ''}${esc(t('arr. {t}', {t:hhmm(c.to.arrival)}))}${meta ? ' · ' + esc(meta) : ''}</small></div>
     <div class="d">${d != null ? fmtDur(d) : ''}</div></summary>
     <ol class="legs">${legs(c)}</ol><p class="tt legsrc">${srcLink(timetableUrl(c.from.station.name, c.to.station.name, c.from.departure), t('Full timetable (search.ch)'))}</p></details>`;
 }
@@ -616,10 +622,11 @@ async function loadChipTrain() {
 const BUS235 = [{from:'8594551', fromN:'Klosters Platz, Bahnhof', to:'8582889', toN:'Klosters, Madrisabahn', label:'Klosters Platz → Madrisa'},
                 {from:'8582889', fromN:'Klosters, Madrisabahn', to:'8594551', toN:'Klosters Platz, Bahnhof', label:'Madrisa → Klosters Platz'}];
 async function busDeps(b, want) {
-  const r = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${b.from}&limit=24&transportations[]=bus`); if (!r.ok) throw new Error(r.status);
+  const z = zStamp(Date.now() - GRACE);
+  const r = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${b.from}&limit=24&transportations[]=bus&datetime=${encodeURIComponent(z.date + ' ' + z.time)}`); if (!r.ok) throw new Error(r.status);
   return ((await r.json()).stationboard || []).filter(s => String(s.number) === '235' && (s.passList || []).some(p => p.station?.id === b.to))
     .map(s => ({s, dep: new Date(s.stop.prognosis?.departure || s.stop.departure), arr: (s.passList.find(p => p.station?.id === b.to) || {}).arrival}))
-    .filter(x => x.dep - Date.now() >= 60000).slice(0, want);
+    .filter(x => x.dep - Date.now() >= -GRACE).slice(0, want);
 }
 function busRow(b, x) {
   const s = x.s, late = s.stop.delay || 0, inMin = Math.round((x.dep - Date.now()) / 60000);
@@ -627,7 +634,7 @@ function busRow(b, x) {
   const stops = s.passList.slice(0, s.passList.findIndex(p => p.station?.id === b.to) + 1);
   return `<details class="conn" data-dep="${x.dep.getTime()}"><summary>
     <div class="t">${esc(hhmm(s.stop.departure))}${late > 0 ? `<span class="late">+${late}</span>` : ''}</div>
-    <div class="l"><b>${esc(t('Bus {n}', {n: 235}))}</b> <span class="in">${esc(inMin > SOON ? dayWord(x.dep) : t('in {d}', {d: inTxt(inMin)}))}</span><br><small>${s.stop.platform ? esc(t('pl. {p}', {p: s.stop.platform})) + ' → ' : ''}${x.arr ? esc(t('arr. {t}', {t: hhmm(x.arr)})) : ''}</small></div>
+    <div class="l"><b>${esc(t('Bus {n}', {n: 235}))}</b> <span class="in${inMin < 0 ? ' past' : ''}">${esc(inMin > SOON ? dayWord(x.dep) : whenTxt(inMin))}</span><br><small>${s.stop.platform ? esc(t('pl. {p}', {p: s.stop.platform})) + ' → ' : ''}${x.arr ? esc(t('arr. {t}', {t: hhmm(x.arr)})) : ''}</small></div>
     <div class="d">${dur != null ? dur + ' min' : ''}</div></summary>
     <ol class="legs">${stops.map(p => `<li>${esc(hhmm(p.departure || p.arrival))} ${esc(p.station.name)}</li>`).join('')}</ol>
     <p class="tt legsrc">${srcLink(timetableUrl(b.fromN, b.toN, s.stop.departure), t('Full timetable (search.ch)'))}</p></details>`;

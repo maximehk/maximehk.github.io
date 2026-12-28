@@ -381,3 +381,5 @@ Object.assign(window.I18N.de, {'Not live': 'Nicht live', 'Entered by hand, not l
 Object.assign(window.I18N.fr, {'Not live': 'Pas en direct', 'Entered by hand, not live. Last checked {d}.': 'Saisi à la main, pas en direct. Vérifié en dernier {d}.'});
 if (window.I18N.pl) Object.assign(window.I18N.pl, {'Not live': 'Nie na żywo', 'Entered by hand, not live. Last checked {d}.': 'Wpisane ręcznie, nie na żywo. Ostatnio sprawdzone {d}.'});
 if (window.I18N.ro) Object.assign(window.I18N.ro, {'Not live': 'Nu e live', 'Entered by hand, not live. Last checked {d}.': 'Introdus manual, nu e live. Verificat ultima dată {d}.'});
+Object.assign(window.I18N.de, {'now': 'jetzt', '{n} min ago': 'vor {n} Min.'}); Object.assign(window.I18N.fr, {'now': 'maintenant', '{n} min ago': 'il y a {n} min'});
+if (window.I18N.pl) Object.assign(window.I18N.pl, {'{n} min ago': '{n} min temu'}); if (window.I18N.ro) Object.assign(window.I18N.ro, {'{n} min ago': 'acum {n} min'});
