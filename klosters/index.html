@@ -121,6 +121,8 @@
     </div>
     <div id="s-local">
       <div class="routes" id="localTrains"></div>
+      <h3 class="car-h" data-i18n>Bus 235 to the Madrisa lift</h3>
+      <div class="routes" id="busLines"></div>
       <p class="note" data-i18n>Trains only. Between Klosters Dorf and Platz, buses 231 and 235 run in between the hourly train. Tap a train for platforms.</p>
     </div>
     <div id="s-home" hidden>
@@ -182,10 +184,10 @@
 
 <footer class="band foot"><div class="wrap" data-i18n>Static page; live data is fetched by your browser.</div></footer>
 
-<script src="i18n.js?v=18b"></script>
+<script src="i18n.js?v=19"></script>
 <script src="extras.js?v=2" data-post="001PST_001125566"></script>
 <script>document.querySelector('.places').addEventListener('click', e => { const a = e.target.closest('a'); if (a && !a.hasAttribute('aria-current')) a.href = a.getAttribute('href').split('#')[0] + location.hash; });</script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 <!-- Cloudflare Web Analytics: cookie-free visit counts -->
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "33adf2579daa4283bd8e0b19b5726cb3"}'></script>
 </body>

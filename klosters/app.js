@@ -551,9 +551,43 @@ async function renderRoutes(box, list, want, long) {
 async function loadChipTrain() {
   try { const cs = await connections('dorf', 'platz', 1); if (cs[0]) { chip('train', t('Train Dorf→Platz {t} ({d})', {t:hhmm(cs[0].from.departure), d:inShort(Math.max(0, Math.round((depTime(cs[0]) - Date.now()) / 60000)))})); mark('chipTrain'); } } catch (e) {}
 }
+/* ---------- bus 235: Klosters Platz ⇄ Madrisa valley station (stationboard, so only line 235 shows) ---------- */
+const BUS235 = [{from:'8594551', fromN:'Klosters Platz, Bahnhof', to:'8582889', toN:'Klosters, Madrisabahn', label:'Klosters Platz → Madrisa'},
+                {from:'8582889', fromN:'Klosters, Madrisabahn', to:'8594551', toN:'Klosters Platz, Bahnhof', label:'Madrisa → Klosters Platz'}];
+async function busDeps(b, want) {
+  const r = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${b.from}&limit=24&transportations[]=bus`); if (!r.ok) throw new Error(r.status);
+  return ((await r.json()).stationboard || []).filter(s => String(s.number) === '235' && (s.passList || []).some(p => p.station?.id === b.to))
+    .map(s => ({s, dep: new Date(s.stop.prognosis?.departure || s.stop.departure), arr: (s.passList.find(p => p.station?.id === b.to) || {}).arrival}))
+    .filter(x => x.dep - Date.now() >= 60000).slice(0, want);
+}
+function busRow(b, x) {
+  const s = x.s, late = s.stop.delay || 0, inMin = Math.round((x.dep - Date.now()) / 60000);
+  const dur = x.arr ? Math.round((new Date(x.arr) - new Date(s.stop.departure)) / 60000) : null;
+  const stops = s.passList.slice(0, s.passList.findIndex(p => p.station?.id === b.to) + 1);
+  return `<details class="conn"><summary>
+    <div class="t">${esc(hhmm(s.stop.departure))}${late > 0 ? `<span class="late">+${late}</span>` : ''}</div>
+    <div class="l"><b>${esc(t('Bus {n}', {n: 235}))}</b> <span class="in">${esc(inMin > SOON ? dayWord(x.dep) : t('in {d}', {d: inTxt(inMin)}))}</span><br><small>${s.stop.platform ? esc(t('pl. {p}', {p: s.stop.platform})) + ' → ' : ''}${x.arr ? esc(t('arr. {t}', {t: hhmm(x.arr)})) : ''}</small></div>
+    <div class="d">${dur != null ? dur + ' min' : ''}</div></summary>
+    <ol class="legs">${stops.map(p => `<li>${esc(hhmm(p.departure || p.arrival))} ${esc(p.station.name)}</li>`).join('')}</ol>
+    <p class="tt legsrc">${srcLink(timetableUrl(b.fromN, b.toN, s.stop.departure), t('Full timetable (search.ch)'))}</p></details>`;
+}
+async function renderBus() {
+  const box = $('#busLines'); if (!box) return;
+  if (!box.children.length) box.innerHTML = BUS235.map(b => `<div class="route"><h3>${esc(t(b.label))} <small>${esc(t('Bus {n}', {n: 235}))}</small></h3><div class="body muted">${esc(t('Loading…'))}</div></div>`).join('');
+  await Promise.all(BUS235.map(async (b, i) => {
+    const body = box.children[i].querySelector('.body');
+    const openIdx = [...body.querySelectorAll('details.conn')].findIndex(d => d.open);
+    try {
+      const xs = await busDeps(b, 4);
+      body.className = 'body';
+      body.innerHTML = xs.length ? xs.map(x => busRow(b, x)).join('') : `<p class="muted">${esc(t('No more buses today.'))}</p>`;
+      if (openIdx >= 0 && body.querySelectorAll('details.conn')[openIdx]) body.querySelectorAll('details.conn')[openIdx].open = true;
+    } catch (e) { body.className = 'body muted'; body.innerHTML = esc(t('Timetable not reachable right now.')); }
+  }));
+}
 let seg = 'local';
 function loadTrains() {
-  if (seg === 'local') return renderRoutes($('#localTrains'), LOCAL, 3, false);
+  if (seg === 'local') { renderBus(); return renderRoutes($('#localTrains'), LOCAL, 3, false); }
   if (!home) return;
   return renderRoutes($('#longTrains'), LONG, 3, true);
 }
@@ -903,7 +937,7 @@ function setLang(l) {
   loadWeather(); loadMeteo(); renderCoop(); renderHero();
   if (opened.webcams) renderCams();
   loadEvents();
-  $('#localTrains').innerHTML = ''; $('#longTrains').innerHTML = '';
+  $('#localTrains').innerHTML = ''; $('#longTrains').innerHTML = ''; $('#busLines').innerHTML = '';
   if (current === 'travel') loadTrains(); else loadChipTrain();
   renderChips();
 }
