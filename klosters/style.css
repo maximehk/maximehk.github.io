@@ -380,3 +380,12 @@ h3 small .srcl{margin-left:8px}
 .mode svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .mode.train{background:#c60018}.mode.bus{background:#f2b705;color:#1a1a1a}
 details.conn[hidden],[hidden]{display:none!important}
+/* Madrisa board */
+.mbox:empty{display:none}.mbox{margin:14px 0}.mbox h3{margin:0 0 8px}
+.mboard{list-style:none;margin:0;padding:0}
+.mboard li{display:grid;grid-template-columns:minmax(0,1fr) 72px 132px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.mbn{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}.mbn small{flex-basis:100%;color:var(--muted);font-size:13px;padding-left:18px}
+.mbt{text-align:center}.mbt small{display:block;color:var(--muted);font-size:12px}.mbt strong{font:700 22px/1.1 Archivo,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.mbs{display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right}.mbs small{color:var(--muted);font-size:13px}
+.mboard li.run .mbt strong{color:var(--green,#2e9d57)}
+@media(max-width:480px){.mboard li{grid-template-columns:minmax(0,1fr) 64px;}.mbs{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;padding-left:18px}}

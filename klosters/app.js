@@ -155,6 +155,24 @@ function renderReport(rep) {
   if (lastRep) { restore('#liftList', keep.list); restore('#liftOthers', keep.others); }
   lastRep = rep;
 }
+/* Madrisa board: the three lifts that decide the day there, each with its last ride up and a countdown */
+const MADRISA_BOARD = [
+  {m: n => n.includes('saaseralp'), name: 'Madrisabahn gondola', sub: 'Klosters Dorf → Saaseralp', L: {down: '17:00'}},
+  {m: n => n.includes('schaffürggli'), name: 'Schaffürggli', sub: '6-seater chairlift'},
+  {m: n => n.includes('zügenhüttli'), name: 'Zügenhüttli', sub: '2-seater chairlift'},
+];
+function renderMadrisaBoard(items, now) {
+  const box = $('#madrisaBoard'); if (!box) return;
+  const rows = MADRISA_BOARD.map(B => ({B, item: items.find(i => B.m(norm(i.title)))})).filter(r => r.item);
+  if (!rows.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<h3>${esc(t('Madrisa: last rides up'))}</h3><ul class="mboard">${rows.map(({B, item}) => {
+    const s = liftNow(item, null, now, B.L || {});
+    const [first, last] = String(item.operatingHours || '').split('-').map(x => x.trim());
+    return `<li class="${s.cls}"><span class="mbn">${dot(item.status)}<b>${esc(B.name)}</b><small>${esc(t(B.sub))}</small></span>
+      <span class="mbt"><small>${esc(t('Last up'))}</small><strong>${esc(last || '–')}</strong></span>
+      <span class="mbs"><span class="pill ${s.cls}">${esc(s.pill)}</span><small>${esc(s.running ? t('in {d}', {d: s.left}) : s.cls === 'soon' ? t('from {t}', {t: first}) : s.msg)}</small></span></li>`;
+  }).join('')}</ul><p class="tt">${srcLink(SRC.hours, t('Official hours'))}</p>`;
+}
 function renderReportInner(rep) {
   const tab = k => (rep.tabs.find(t => t.key === k) || {}).content;
   const lifts = tab('lifts') || [], slopes = tab('slopes') || [];
@@ -184,6 +202,7 @@ function renderReportInner(rep) {
       <div class="lbody">${cardBody(c)}</div>
     </details>`).join('');
 
+  renderMadrisaBoard(grp(lifts, 'Madrisa'), now);
   const openM = cards.filter(c => c.s.open);
   $('#liftsTitle').textContent = t('{n} of {m} mountains open today', {n:openM.length, m:cards.length});
   const home = cards.filter(c => c.L.home);

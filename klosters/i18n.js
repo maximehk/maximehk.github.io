@@ -201,3 +201,5 @@ Object.assign(window.I18N.de, {'Show {n} more': '{n} weitere anzeigen', 'Show fe
 if (window.I18N.pl) Object.assign(window.I18N.pl, {'Show {n} more': 'Pokaż jeszcze {n}', 'Show fewer': 'Pokaż mniej'}); if (window.I18N.ro) Object.assign(window.I18N.ro, {'Show {n} more': 'Arată încă {n}', 'Show fewer': 'Arată mai puține'});
 Object.assign(window.I18N.de, {'Bus': 'Bus', 'Train': 'Zug'}); Object.assign(window.I18N.fr, {'Bus': 'Bus', 'Train': 'Train'});
 if (window.I18N.pl) Object.assign(window.I18N.pl, {'Bus': 'Autobus', 'Train': 'Pociąg'}); if (window.I18N.ro) Object.assign(window.I18N.ro, {'Bus': 'Autobuz', 'Train': 'Tren'});
+Object.assign(window.I18N.de, {'Madrisa: last rides up': 'Madrisa: letzte Bergfahrten', 'Madrisabahn gondola': 'Gondelbahn Madrisa', '6-seater chairlift': '6er-Sesselbahn', '2-seater chairlift': '2er-Sesselbahn', 'from {t}': 'ab {t}'});
+Object.assign(window.I18N.fr, {'Madrisa: last rides up': 'Madrisa : dernières montées', 'Madrisabahn gondola': 'Télécabine de la Madrisa', '6-seater chairlift': 'Télésiège 6 places', '2-seater chairlift': 'Télésiège 2 places', 'from {t}': 'dès {t}'});
