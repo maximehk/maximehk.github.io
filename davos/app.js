@@ -61,6 +61,16 @@ const srcOf = k => (SRCS[lang] && SRCS[lang][k]) || SRCS.en[k];
 ['hours','lifts','slopes','map'].forEach((k, i) => Object.defineProperty(SRC, k, {get: () => srcOf('base') + ['?active=operationTimes','?active=facilities','?active=slopes','?active=maps'][i]}));
 ['report','slf','meteo','cams'].forEach(k => Object.defineProperty(SRC, k, {get: () => srcOf(k)}));
 Object.defineProperty(SRC, 'events', {get: () => lang === 'de' ? 'https://www.davos.ch/erleben/events' : 'https://www.davos.ch/en/experience/events'});
+// marks data typed into the page by hand (not fetched live), with when it was last checked
+// tap a "Not live" chip to see what it means (title tooltips don't show on phones)
+document.addEventListener('click', e => {
+  const c = e.target.closest('.fixed'); if (!c) return;
+  e.preventDefault(); e.stopPropagation();
+  const next = c.nextElementSibling;
+  if (next && next.classList.contains('fixedtip')) next.remove();
+  else c.insertAdjacentHTML('afterend', `<small class="fixedtip">${esc(c.title)}</small>`);
+}, true);
+const fixedChip = (when = 'Dec 2026') => `<span class="fixed" title="${esc(t('Entered by hand, not live. Last checked {d}.', {d: when}))}">${esc(t('Not live'))}</span>`;
 const srcLink = (url, label = 'Source') => `<a class="srcl" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
 const timetableUrl = (from, to, d) => { const p = new Intl.DateTimeFormat('de-CH', {timeZone: TZ, day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(d)).reduce((o, x) => (o[x.type] = x.value, o), {});
   return `https://search.ch/fahrplan/?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${p.day}.${p.month}.${p.year}&time=${p.hour}:${p.minute}`; };
@@ -130,7 +140,7 @@ function cardBody({L, s, li, sl, item, upper, first, lastUp, valley}) {
       <div>${esc(t('Last up'))}<strong>${esc(lastUp || '–')}</strong></div>
       ${L.down ? `<div>${esc(t('Last down'))}<strong>${esc(L.down)}<sup>*</sup></strong></div>` : ''}
     </div>
-    <p class="tt">${L.down ? `* ${esc(downNote(L))}, ${esc(t('published timetable'))} · ` : ''}${srcLink(SRC.hours, t('Official hours'))}</p>
+    <p class="tt">${L.down ? `* ${esc(downNote(L))}, ${esc(t('published timetable'))} ${fixedChip()} · ` : ''}${srcLink(SRC.hours, t('Official hours'))}</p>
     ${upper ? `<p class="secs"><span>${dot(item.status)}${esc(t('Lower section {s}', {s:stLabel(item.status)}))}</span><span>${dot(upper.status)}${esc(t('Upper section {s}', {s:stLabel(upper.status)}))}${upper.operatingHours ? ' · ' + esc(upper.operatingHours) : ''}</span></p>` : ''}
     ${L.home ? `<div class="counts"><span><b>${open(li)}</b>/${li.length} ${esc(t('lifts'))}</span>${sl.length ? `<span><b>${open(sl)}</b>/${sl.length} ${esc(t('runs open'))}</span>` : ''}</div>` : ''}
     ${valley.length ? `<p class="vh">${esc(t('Runs down to the valley · {n} of {m} open', {n:open(valley), m:valley.length}))} ${srcLink(L.map || SRC.mapNord, t('Live ski map'))}</p><ul class="valley">${valley.map(v => { const c = clean(v.title); return `<li>${dot(v.status)}<span>${esc(c.name)}</span><small>${esc(c.extra)} ${stLabel(v.status)}</small></li>`; }).join('')}</ul>` : ''}
@@ -685,7 +695,7 @@ function shopState(sh) { // from static data
   return {open:false, next:''};
 }
 function shopCard(sh, st, rows, note) {
-  return `<div class="card shop"><h3>${esc(sh.title)}</h3>
+  return `<div class="card shop"><h3>${esc(sh.title)} ${fixedChip()}</h3>
     <p class="open ${st.open ? 'yes' : 'no'}">${st.open ? esc(t('Open now · closes {t}', {t:st.close}) + inSfx(st.left)) : esc(t('Closed')) + (st.next ? ' · ' + esc(st.next) : '') + (st.wait != null ? esc(inSfx(st.wait)) : '')}</p>
     <p class="addr">${esc(t(sh.addr))}</p>
     <ul class="hours">${rows}</ul>
@@ -793,12 +803,12 @@ function renderEvents() {
   const list = eventsOn(days[evDay].date);
   let html = list.length ? `<ul class="evl">${list.map(({e, ix, s, en, st, et}) => `<li><button type="button" class="evrow" data-ev="${ix}">
       <span class="evt">${esc(timeTxt(st, et))}${s !== en ? `<small>${esc(t('until {d}', {d: shortDate(en)}))}</small>` : ''}</span>
-      <span class="evb"><b>${esc(e.t)}</b> ${tagHtml(e.tag)}${e.sum ? `<span class="evs">${esc(e.sum)}</span>` : ''}<small>${esc(e.loc)}</small></span>
+      <span class="evb"><b>${esc(e.t)}</b> ${tagHtml(e.tag)}${e.src !== 'davos.ch' ? fixedChip() : ''}${e.sum ? `<span class="evs">${esc(e.sum)}</span>` : ''}<small>${esc(e.loc)}</small></span>
       ${e.img ? `<img loading="lazy" alt="" src="${esc(e.img + (e.img.includes('?') ? '&' : '?') + 'w=192&h=144&fit=crop')}">` : '<span class="noimg"></span>'}</button></li>`).join('')}</ul>`
     : `<p class="muted">${esc(t('Nothing listed for this day.'))}</p>`;
   // what's coming further out on the mountain, so it isn't hidden behind the 14-day strip
   const later = evData.filter(e => e.src !== 'davos.ch' && (!evOnly || e.tag === evOnly)).map((e, k) => ({e, ix: evData.indexOf(e), next: e.d.map(x => x[0]).find(x => x > days[13].date)})).filter(x => x.next && !e_in14(x.e, days));
-  if (later.length) html += `<h3 class="sub">${esc(t('Later this season'))}</h3><ul class="evl">${later.map(({e, ix, next}) => `<li><button type="button" class="evrow" data-ev="${ix}"><span class="evt">${esc(shortDate(next))}</span><span class="evb"><b>${esc(e.t)}</b> ${tagHtml(e.tag)}<small>${esc(e.loc)}</small></span><span class="noimg"></span></button></li>`).join('')}</ul>`;
+  if (later.length) html += `<h3 class="sub">${esc(t('Later this season'))}</h3><ul class="evl">${later.map(({e, ix, next}) => `<li><button type="button" class="evrow" data-ev="${ix}"><span class="evt">${esc(shortDate(next))}</span><span class="evb"><b>${esc(e.t)}</b> ${tagHtml(e.tag)}${fixedChip()}<small>${esc(e.loc)}</small></span><span class="noimg"></span></button></li>`).join('')}</ul>`;
   $('#evList').innerHTML = html;
   $('#evLangNote').hidden = lang !== 'fr';
   const today = days[0].count;
@@ -830,7 +840,7 @@ async function openEvent(ix) {
   const up = e.d.filter(([s, en]) => en >= today).slice(0, 30);
   const draw = det => {
     body.innerHTML = `${e.img ? `<img class="evhero" alt="" src="${esc(e.img + (e.img.includes('?') ? '&' : '?') + 'w=900&h=500&fit=crop')}">` : ''}
-      <h2 id="evTitle">${esc(e.t)} ${tagHtml(e.tag)}</h2>
+      <h2 id="evTitle">${esc(e.t)} ${tagHtml(e.tag)}${e.src !== 'davos.ch' ? fixedChip() : ''}</h2>
       <p class="muted">${esc(det?.place || e.loc)}</p>
       ${det ? det.paras.map(p => `<p>${esc(p)}</p>`).join('') : e.body ? `<p>${esc(e.sum)}</p><p>${esc(e.body)}</p>` : e.sum ? `<p>${esc(e.sum)}</p>` : ''}
       ${det === undefined && e.api ? `<p class="muted">${esc(t('Loading…'))}</p>` : ''}

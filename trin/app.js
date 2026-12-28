@@ -61,6 +61,16 @@ const srcOf = k => (SRCS[lang] && SRCS[lang][k]) || SRCS.en[k];
 ['slf', 'meteo'].forEach(k => Object.defineProperty(SRC, k, {get: () => srcOf(k)}));
 Object.defineProperty(SRC, 'cma', {get: () => SRC.meas('CMA')});
 [['hours', 'opening-hours'], ['map', 'map'], ['cams', 'webcams'], ['snow', 'weather']].forEach(([k, p]) => Object.defineProperty(SRC, k, {get: () => LX(p)}));
+// marks data typed into the page by hand (not fetched live), with when it was last checked
+// tap a "Not live" chip to see what it means (title tooltips don't show on phones)
+document.addEventListener('click', e => {
+  const c = e.target.closest('.fixed'); if (!c) return;
+  e.preventDefault(); e.stopPropagation();
+  const next = c.nextElementSibling;
+  if (next && next.classList.contains('fixedtip')) next.remove();
+  else c.insertAdjacentHTML('afterend', `<small class="fixedtip">${esc(c.title)}</small>`);
+}, true);
+const fixedChip = (when = 'Dec 2026') => `<span class="fixed" title="${esc(t('Entered by hand, not live. Last checked {d}.', {d: when}))}">${esc(t('Not live'))}</span>`;
 const srcLink = (url, label = 'Source') => `<a class="srcl" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
 const timetableUrl = (from, to, d) => { const p = new Intl.DateTimeFormat('de-CH', {timeZone: TZ, day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(d)).reduce((o, x) => (o[x.type] = x.value, o), {});
   return `https://search.ch/fahrplan/?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${p.day}.${p.month}.${p.year}&time=${p.hour}:${p.minute}`; };
@@ -656,7 +666,7 @@ function staticRows(sh) {
 }
 function renderShops() {
   const out = SHOPS.map(sh => ({sh, st: shopState(sh)}));
-  $('#shops').innerHTML = out.map(({sh, st}) => `<div class="card shop"><h3>${esc(sh.title)}</h3>
+  $('#shops').innerHTML = out.map(({sh, st}) => `<div class="card shop"><h3>${esc(sh.title)} ${fixedChip()}</h3>
     <p class="open ${st.open ? 'yes' : 'no'}">${st.open ? esc(t('Open now · closes {t}', {t:st.close}) + inSfx(st.left)) : esc(t('Closed')) + (st.next ? ' · ' + esc(st.next) : '') + (st.wait != null ? esc(inSfx(st.wait)) : '')}</p>
     <p class="addr">${esc(t(sh.addr))} · ${esc(sh.tel)}</p>
     <ul class="hours">${staticRows(sh)}</ul>

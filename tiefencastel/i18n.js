@@ -241,3 +241,7 @@ Object.assign(window.I18N.de, {'Show {n} more': '{n} weitere anzeigen', 'Show fe
 if (window.I18N.pl) Object.assign(window.I18N.pl, {'Show {n} more': 'Pokaż jeszcze {n}', 'Show fewer': 'Pokaż mniej'}); if (window.I18N.ro) Object.assign(window.I18N.ro, {'Show {n} more': 'Arată încă {n}', 'Show fewer': 'Arată mai puține'});
 Object.assign(window.I18N.de, {'Bus': 'Bus', 'Train': 'Zug'}); Object.assign(window.I18N.fr, {'Bus': 'Bus', 'Train': 'Train'});
 if (window.I18N.pl) Object.assign(window.I18N.pl, {'Bus': 'Autobus', 'Train': 'Pociąg'}); if (window.I18N.ro) Object.assign(window.I18N.ro, {'Bus': 'Autobuz', 'Train': 'Tren'});
+Object.assign(window.I18N.de, {'Not live': 'Nicht live', 'Entered by hand, not live. Last checked {d}.': 'Von Hand eingetragen, nicht live. Zuletzt geprüft {d}.'});
+Object.assign(window.I18N.fr, {'Not live': 'Pas en direct', 'Entered by hand, not live. Last checked {d}.': 'Saisi à la main, pas en direct. Vérifié en dernier {d}.'});
+if (window.I18N.pl) Object.assign(window.I18N.pl, {'Not live': 'Nie na żywo', 'Entered by hand, not live. Last checked {d}.': 'Wpisane ręcznie, nie na żywo. Ostatnio sprawdzone {d}.'});
+if (window.I18N.ro) Object.assign(window.I18N.ro, {'Not live': 'Nu e live', 'Entered by hand, not live. Last checked {d}.': 'Introdus manual, nu e live. Verificat ultima dată {d}.'});
