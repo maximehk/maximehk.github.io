@@ -518,24 +518,26 @@ function connRow(c, long) {
   const js = (c.sections || []).filter(s => s.journey);
   const via = js.slice(1).map(s => s.departure?.station?.name).filter(Boolean);
   const inMin = Math.round((depTime(c) - Date.now()) / 60000);
-  const d = durMin(c.duration);
+  const d = durMin(c.duration), depMs = depTime(c).getTime();
   const meta = [long ? (c.transfers ? t(c.transfers === 1 ? '{n} change' : '{n} changes', {n:c.transfers}) + (via.length ? ' (' + via.join(', ') + ')' : '') : t('direct')) : ''].filter(Boolean).join(' · ');
-  return `<details class="conn"><summary>
+  return `<details class="conn" data-dep="${depMs}"><summary>
     <div class="t">${esc(hhmm(dep))}${late > 0 ? `<span class="late">+${late}</span>` : ''}</div>
     <div class="l"><b>${esc(js.map(s => lineName(s.journey)).filter(Boolean).join(' › ') || t('Train'))}</b> <span class="in">${esc(inMin > SOON ? dayWord(depTime(c)) : t('in {d}', {d:inTxt(inMin)}))}</span><br><small>${c.from.platform ? esc(t('pl. {p}', {p:c.from.platform})) + ' → ' : ''}${esc(t('arr. {t}', {t:hhmm(c.to.arrival)}))}${meta ? ' · ' + esc(meta) : ''}</small></div>
     <div class="d">${d != null ? fmtDur(d) : ''}</div></summary>
     <ol class="legs">${legs(c)}</ol><p class="tt legsrc">${srcLink(timetableUrl(c.from.station.name, c.to.station.name, c.from.departure), t('Full timetable (search.ch)'))}</p></details>`;
 }
-/* show the first two departures per route; the rest behind a "more" button that stays open across refreshes */
+/* show departures in the next 45 min per route; the rest behind a "more" button that stays open across refreshes */
 const MORE_OPEN = new Set();
-function clip(body, keep = 2) {
+function clip(body) {
   const rows = [...body.querySelectorAll(':scope > details.conn')], key = body.parentElement?.querySelector('h3')?.textContent || '';
+  // show everything leaving within 45 min (always at least the next one); the rest behind the button
+  const keep = Math.max(1, rows.filter(r => +r.dataset.dep - Date.now() <= 45 * 60000).length);
   if (rows.length <= keep) return;
   const open = MORE_OPEN.has(key);
   rows.slice(keep).forEach(r => { r.hidden = !open; });
   const b = document.createElement('button'); b.type = 'button'; b.className = 'morebtn';
   b.textContent = open ? t('Show fewer') : t('Show {n} more', {n: rows.length - keep});
-  b.addEventListener('click', () => { open ? MORE_OPEN.delete(key) : MORE_OPEN.add(key); body.querySelector('.morebtn')?.remove(); rows.slice(keep).forEach(r => { r.hidden = open; }); clip(body, keep); });
+  b.addEventListener('click', () => { open ? MORE_OPEN.delete(key) : MORE_OPEN.add(key); body.querySelector('.morebtn')?.remove(); rows.slice(keep).forEach(r => { r.hidden = open; }); clip(body); });
   body.appendChild(b);
 }
 const MODE_SVG = {
