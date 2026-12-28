@@ -368,3 +368,7 @@ h3 small .srcl{margin-left:8px}
 .seg.from .near{display:inline-flex;align-items:center;gap:6px}
 .seg.from .near svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 #nearNote:empty{display:none}
+.seg.from{display:flex;flex-wrap:nowrap;width:100%;max-width:560px;gap:0;overflow-x:auto}
+.seg.from button{flex:1 1 auto;min-width:0;white-space:nowrap;padding:0 10px;font-size:14px}
+.seg.from .near{flex:0 0 auto;justify-content:center}
+@media(max-width:420px){.seg.from button{padding:0 7px;font-size:13px}.seg.from .near span{display:none}}
